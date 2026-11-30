@@ -9,7 +9,7 @@ Assistente **aberto** de escrita científica que trabalha **uma seção por vez*
 ![versão](https://img.shields.io/badge/vers%C3%A3o-0.1.11-123c3a)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-f2c14e)
 
-[Português](#português) · [Español](#español) · [English](#english)
+[Português](#português) · [Español](#español) · [English](#english) · [Code signing policy](CODE_SIGNING.md)
 
 > **Estado:** versão 0.1 (alfa). Funciona de ponta a ponta, mas a interface e os formatos ainda podem mudar. Relatos de problemas são muito bem-vindos em [Issues](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/issues).
 
@@ -26,6 +26,7 @@ Todos os instaladores baixam a CANETA **deste repositório**. Instalam também o
 1. Baixe o **`CANETA-Instalador-Windows.exe`** na página de [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest).
 2. Dê dois cliques e depois clique em **Instalar e abrir**.
 3. O instalador ainda não tem assinatura digital paga. Se o Windows avisar que "protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
+4. Para conferir o arquivo baixado (SHA256 e atestação do build) e ver o que o instalador muda no sistema e o que a CANETA envia pela rede, leia a [política de assinatura de código (Code signing policy)](CODE_SIGNING.md).
 
 **Windows (PowerShell)**
 
@@ -166,6 +167,6 @@ CANETA is an **open** scientific writing assistant that works **one section at a
 - AI is optional: paid (Claude, Codex), free (NVIDIA NIM, free Codex), local (Ollama) or **no AI**.
 
 **Install:**
-- **Windows:** download `CANETA-Instalador-Windows.exe` from [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest), or run `irm https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.ps1 | iex`.
+- **Windows:** download `CANETA-Instalador-Windows.exe` from [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest) (see the [Code signing policy](CODE_SIGNING.md) for verification, privacy and uninstalling), or run `irm https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.ps1 | iex`.
 - **macOS and Linux:** `curl -LsSf https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.sh | sh`.
 - Then run `caneta`.

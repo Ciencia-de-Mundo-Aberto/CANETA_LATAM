@@ -94,7 +94,7 @@ class Installer:
     def __init__(self, root: tk.Tk):
         self.root = root
         root.title("Instalador da CANETA")
-        root.geometry("660x540")
+        root.geometry("660x600")
         root.configure(bg="white")
         try:
             root.iconbitmap(str(BUNDLE / "caneta.ico"))
@@ -110,8 +110,11 @@ class Installer:
         body.pack(fill="both", expand=True, padx=18, pady=12)
         tk.Label(body, bg="white", justify="left", wraplength=600, font=("Segoe UI", 10), text=(
             "Assistente aberto de escrita científica, seção por seção, com citações de revistas "
-            "Diamond Open Access (SciELO, DOAJ).\n\nO instalador vai baixar o uv (que traz o Python) e as bibliotecas "
-            "necessárias, por isso precisa de internet. Leva de 1 a 3 minutos.")).pack(anchor="w")
+            "Diamond Open Access (SciELO, DOAJ).\n\nO instalador vai baixar do GitHub o uv (que traz o Python), a CANETA e as "
+            "bibliotecas necessárias, por isso precisa de internet. Leva de 1 a 3 minutos.\n\nO que muda no seu "
+            "computador (só no seu usuário, sem administrador): o uv vai para %USERPROFILE%\\.local\\bin, essa pasta é "
+            "adicionada ao PATH do usuário e são criados atalhos da CANETA. Para desinstalar: uv tool uninstall caneta "
+            "(detalhes em CODE_SIGNING.md, no GitHub).")).pack(anchor="w")
         options = tk.Frame(body, bg="white")
         options.pack(fill="x", pady=(10, 0))
         self.semantic = tk.BooleanVar(value=semantic_was_on())

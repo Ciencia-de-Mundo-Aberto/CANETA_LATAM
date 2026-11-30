@@ -125,6 +125,10 @@ DEPOIS DE INSTALAR
 DESINSTALAR
   uv tool uninstall caneta
 
+VERIFICAR O ARQUIVO, PRIVACIDADE E O QUE O INSTALADOR MUDA NO SISTEMA
+  Code signing policy: https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/blob/main/CODE_SIGNING.md
+  Confira o .exe com o SHA256SUMS.txt desta release.
+
 Código: https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM
 AGPL-3.0 (código) · CC BY 4.0 (textos) · Leia o MANIFESTO.md
 """
