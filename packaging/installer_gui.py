@@ -1,7 +1,8 @@
 """CANETA — instalador gráfico para Windows (empacotado como .exe pelo PyInstaller).
 
 É pequeno: baixa a CANETA direto do GitHub (tag REF). Ao clicar em Instalar:
-  1. instala o uv (instalador oficial da Astral) se ele ainda não existir;
+  1. instala o uv se ele ainda não existir: baixa o .zip oficial de uma versão fixa nas releases do GitHub e
+     confere o SHA256 gravado em uv_pin.json na hora do build (sem PowerShell e sem rodar scripts baixados);
   2. instala a CANETA do repositório no GitHub (nunca pelo nome: no PyPI existe outro pacote 'caneta'),
      com OCR opcional (caixa desmarcada por padrão; PDFs recentes não precisam dele) e busca por
      significado opcional (marcada quando já estava ativa, para atualizações não a perderem);
@@ -11,19 +12,24 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
 import threading
 import tkinter as tk
+import urllib.request
+import zipfile
 from pathlib import Path
 from tkinter import scrolledtext, ttk
 
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 REPO = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
-REF = "v0.1.10"  # kept equal to the project version by scripts/build_release.py
+REF = "v0.1.11"  # kept equal to the project version by scripts/build_release.py
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 BRAND, ACCENT = "#123c3a", "#f2c14e"
 
@@ -37,6 +43,41 @@ def find_uv() -> str | None:
         if p.is_file():
             return str(p)
     return None
+
+
+def uv_asset() -> dict:
+    """The pinned uv download for this machine: {"url", "sha256"} from uv_pin.json (written by build_release.py)."""
+    pin_file = BUNDLE / "uv_pin.json"
+    if not pin_file.is_file():
+        raise RuntimeError("uv não encontrado e este instalador não traz a versão fixa do uv (uv_pin.json). "
+                           "Instale o uv em https://docs.astral.sh/uv/ e tente de novo.")
+    pin = json.loads(pin_file.read_text(encoding="utf-8"))
+    arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    return pin["assets"][arch]
+
+
+def install_uv(say) -> str:
+    """Download the pinned uv .zip, check its SHA256 and put uv.exe/uvx.exe in ~/.local/bin (the same place the
+    official installer uses). Nothing downloaded is executed before the hash matches."""
+    asset = uv_asset()
+    say(f"Baixando {asset['url']}")
+    with urllib.request.urlopen(asset["url"], timeout=120) as resp:  # noqa: S310 - fixed https URL
+        data = resp.read()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest.lower() != asset["sha256"].lower():
+        raise RuntimeError(f"o arquivo do uv não confere (SHA256 {digest}); download corrompido ou adulterado")
+    say(f"SHA256 conferido: {digest}")
+    dest = Path.home() / ".local" / "bin"
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for member in z.namelist():
+            name = Path(member).name
+            if name in ("uv.exe", "uvx.exe", "uvw.exe"):
+                (dest / name).write_bytes(z.read(member))
+    uv = dest / "uv.exe"
+    if not uv.is_file():
+        raise RuntimeError("o pacote do uv não continha uv.exe")
+    return str(uv)
 
 
 def semantic_was_on() -> bool:
@@ -128,12 +169,11 @@ class Installer:
             self.step(1, "Procurando o uv…")
             uv = find_uv()
             if not uv:
-                self.step(1, "Instalando o uv (instalador oficial da Astral)…")
-                code = self.run(["powershell", "-NoProfile", "-ExecutionPolicy", "ByPass", "-Command",
-                                 "irm https://astral.sh/uv/install.ps1 | iex"])
-                uv = find_uv()
-                if code != 0 or not uv:
-                    raise RuntimeError("não foi possível instalar o uv (verifique a internet)")
+                self.step(1, "Instalando o uv (versão oficial fixa, com verificação SHA256)…")
+                try:
+                    uv = install_uv(self.say)
+                except OSError as exc:
+                    raise RuntimeError(f"não foi possível baixar o uv (verifique a internet): {exc}") from exc
 
             self.step(2, f"Baixando a CANETA {REF} do GitHub e instalando (1–3 min)…")
             extra = ["--with", "rapidocr-onnxruntime>=1.4.4"] if self.ocr.get() else []
@@ -181,7 +221,7 @@ class Installer:
             ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
                   f"$s.TargetPath='{exe}';$s.IconLocation='{icon}';"
                   "$s.Description='CANETA - escrita cientifica aberta';$s.Save()")
-            self.run(["powershell", "-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", ps])
+            self.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps])  # inline: no policy bypass
 
 
 def main() -> None:
