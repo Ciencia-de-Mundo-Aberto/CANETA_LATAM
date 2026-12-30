@@ -206,7 +206,7 @@
  "journal_title": "Choose the journal",
  "journal_intro": "Journals that are free to publish in and to read, compared with your title, abstract and introduction. You can choose any other.",
  "current_journal": "Chosen journal",
- "top5": "The 5 closest to your text",
+ "top5": "The closest to your text",
  "no_ranking": "Write the abstract or introduction to get suggestions.",
  "choose_journal": "Choose",
  "choose_other": "Or search by name",
