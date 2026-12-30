@@ -67,12 +67,13 @@ uv tool uninstall caneta
   - **Importar um artigo pronto:** `.docx`, `.odt`, `.md`, `.tex` ou o **`.zip` de um projeto LaTeX**, com vários arquivos `\input`/`\include` e `.bib`. O texto é dividido em seções. Título, autores e resumo são lidos do próprio documento, e as referências do `.bib` são importadas.
   - **Começar do zero:** você escreve uma tela por vez, com a ajuda do seu material (resultados, artigos e notas em `.zip`; PDFs são convertidos automaticamente).
 - **Revisão seção por seção.**
-  - Revisores independentes (editor, metodólogo, referências e, se você quiser, um adversário) apontam problemas **citando o trecho exato**. Apontamentos sem trecho literal são descartados.
-  - Você aceita, edita, rejeita (com motivo) ou adia cada um.
-- **Edições pontuais por pedido.** Você seleciona um trecho, diz o que quer e recebe a mudança como **diff**. Nada é reescrito sem você ver antes.
+  - Revisores independentes (editor, metodólogo, referências e, se você quiser, um adversário) apontam problemas **citando o trecho exato** e fazem uma pergunta sobre cada um. Apontamentos sem trecho literal são descartados.
+  - Você responde no texto, rejeita (com motivo) ou adia cada um. Se quiser, um leitor percorre a seção frase a frase e pergunta o que faltou para entender.
+- **Quem escreve é você.** Por padrão, a IA não propõe texto. No **modo assistido**, desligado por padrão em Configurações, ela também pode reescrever trechos a seu pedido. A mudança chega como **diff**, e as frases que você aceitar ficam destacadas até você reescrevê-las.
 - **Citações abertas e verificáveis.**
-  - Na **introdução**, a CANETA busca literatura Diamond Open Access na **SciELO**, no **DOAJ** e na **LA Referencia** e sugere citações.
-  - Nos **resultados e na discussão**, ela baixa o **texto completo** de trabalhos relacionados para comparar resultados e confere os números no original.
+  - Na **introdução**, a CANETA busca literatura Diamond Open Access na **SciELO**, no **DOAJ** e na **LA Referencia** e mostra, para cada frase sua, o trecho da fonte que a apoia ou contraria.
+  - Nos **resultados e na discussão**, ela baixa o **texto completo** de trabalhos relacionados e põe os seus resultados ao lado dos publicados.
+  - O programa só mostra um trecho depois de encontrá-lo na fonte. Se ele apoia ou não a frase é a leitura da IA, e a citação é escolha sua.
   - A IA **nunca** gera dados bibliográficos. Citações inventadas são removidas automaticamente.
 - **Escolha da revista.**
   - A CANETA sugere as 5 revistas mais próximas do seu texto, entre 118 revistas Diamond (com Qualis 2021-2024, citações e escopo). Também dá para escolher qualquer outra.

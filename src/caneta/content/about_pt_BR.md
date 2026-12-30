@@ -6,9 +6,9 @@ A CANETA é um assistente **aberto** de escrita científica. Ela acompanha você
 
 ## Para que serve
 
-- **Escrever com método.** Você traz um artigo pronto ou começa do zero. A CANETA divide o trabalho em seções, e cada seção é revisada de forma independente por revisores que citam o trecho exato de cada problema. **Você decide** cada apontamento e só então segue para a próxima.
+- **Escrever com método.** Você traz um artigo pronto ou começa do zero. A CANETA divide o trabalho em seções, e cada seção é revisada de forma independente por revisores que citam o trecho exato de cada problema. **Você decide** cada apontamento e só então segue para a próxima. A IA aponta e pergunta; quem escreve é você. Reescrever com IA é um modo à parte, desligado por padrão.
 - **Citar sem inventar.** As citações vêm de literatura aberta (SciELO, DOAJ, Redalyc, LA Referencia) encontrada pela CANETA, ou do material que você enviou. A IA nunca gera dados bibliográficos, e citações inventadas são removidas automaticamente.
-- **Comparar resultados.** Nos resultados e na discussão, a CANETA baixa o texto completo de trabalhos relacionados e confere, no original, os números citados.
+- **Comparar resultados.** Nos resultados e na discussão, a CANETA baixa o texto completo de trabalhos relacionados e põe os seus números ao lado dos publicados, com o trecho de onde cada um saiu.
 - **Escolher a revista.** A CANETA sugere revistas Diamond indexadas, com Qualis 2021-2024, citações e escopo, e usa o template da própria revista.
 
 ## Por que existe
