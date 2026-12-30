@@ -44,7 +44,7 @@ NUMBER = re.compile(r"\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d
 CLAUSE = re.compile(r"(?:;|,(?!\d)|(?<!\d),)(?![^\[]*\])|\b(?:enquanto|whereas|while|mientras)\b")
 # not after "et al.", "Fig.", "cf."…, which are followed by "(" or a capital in the middle of a sentence
 SENTENCE = re.compile(r"(?<=[.!?])(?<!\bal\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\bex\.)(?<!\bp\.)(?<!\bpp\.)(?<!\b[Ff]ig\.)"
-                      r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(])")
+                      r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(]|@\w)")
 
 
 def finding(rule: str, excerpt: str, description: str, priority: str = "média", label: str = "Evidência insuficiente",
@@ -115,13 +115,21 @@ _LEAD = r"(?:(?:ver|veja|cf\.|see|vide|v[ée]ase|e\.g\.,?|p\. ex\.,?|por exemplo
 _WORK = rf"(?:{_NAMES},?|{_INSTITUTION},) {_YEAR}{_PAGES}"
 IN_PARENTHESES = re.compile(rf"\({_LEAD}{_WORK}(?:; {_WORK})*\)")
 IN_SENTENCE = re.compile(rf"\b{_NAMES} \({_YEAR}{_PAGES}\)")
+# "França (2018)" is a country and a date, not a citation
+PLACES = set("brasil brazil argentina chile colombia mexico peru uruguai uruguay paraguai paraguay bolivia equador ecuador "
+             "venezuela cuba espanha espana spain portugal franca francia france alemanha alemania germany italia italy "
+             "inglaterra england europa europe china india japao japon japan canada holanda suecia sweden california "
+             "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro enero febrero marzo "
+             "mayo junio septiembre octubre noviembre diciembre january february march april may june july august "
+             "september october november december".split())
 LATEX_CITE = re.compile(r"\\(?:[a-z]*cite[a-z]*)\*?(?:\[[^\]]*\]){0,2}\{([^{}]+)\}", re.I)
 
 
 def loose_citations(text: str) -> list[str]:
     """Citations typed as text, such as "(Souza et al., 2021)", "Souza (2021)" or \\cite{souza}: they are tied to
     no reference, so they reach neither the reference list nor any check."""
-    found = [m for pattern in (IN_PARENTHESES, IN_SENTENCE, LATEX_CITE) for m in pattern.finditer(text)]
+    found = [m for pattern in (IN_PARENTHESES, IN_SENTENCE, LATEX_CITE) for m in pattern.finditer(text)
+             if pattern is not IN_SENTENCE or fold(m.group(0).split(" (")[0]) not in PLACES]
     return list(dict.fromkeys(m.group(0) for m in sorted(found, key=lambda m: m.start())))
 
 
@@ -230,7 +238,7 @@ def empty_headings(md: str) -> list[str]:
 def sentences(text: str) -> list[str]:
     clean = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     out = []
-    for para in re.split(r"\n\s*\n", clean):
+    for para in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", clean):  # each item of a list on its own
         para = " ".join(para.split())
         if para and not para.startswith(("#", "|", "!")):
             out += [s.strip() for s in SENTENCE.split(para) if s.strip()]

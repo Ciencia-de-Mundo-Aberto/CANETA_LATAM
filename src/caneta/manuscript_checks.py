@@ -31,12 +31,6 @@ PARTICLES = re.compile(r"^(?:d[aeo]s?|del|van|von|di|la|el|ten|der) (?=\w)")
 SMALL_WORDS = set("a o os as um uma e ou de do da dos das em no na nos nas que com por para pelo pela ao aos sem sob "
                   "sobre entre se como mas the of and or to in on at by for with from that than as an el la los las del "
                   "y en con una un su sus al".split())
-PLACES = set("brasil brazil argentina chile colombia mexico peru uruguai uruguay paraguai paraguay bolivia equador ecuador "
-             "venezuela cuba espanha espana spain portugal franca francia france alemanha alemania germany italia italy "
-             "inglaterra england europa europe china india japao japon japan canada holanda suecia sweden california "
-             "janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro enero febrero marzo "
-             "mayo junio septiembre octubre noviembre diciembre january february march april may june july august "
-             "september october november december".split())
 
 
 @dataclass
@@ -192,7 +186,7 @@ def against_the_list(ms: Manuscript, part: Part) -> list[dict]:
                 right += 1
                 first = first or part.text[start:end]
                 continue
-            place = not cite.startswith("(") and names[-1] in PLACES or " " in names[-1] and ";" not in cite  # (Porto Alegre, 2020)
+            place = not cite.startswith("(") and names[-1] in grounding.PLACES or " " in names[-1] and ";" not in cite  # (Porto Alegre, 2020)
             if written in seen or (place and not same):
                 continue
             seen.add(written)

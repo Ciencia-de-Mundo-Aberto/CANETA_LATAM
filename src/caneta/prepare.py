@@ -185,7 +185,8 @@ def checklist(project: Project) -> list[dict]:
     elif loose:
         where = next(s.id for s in project.sections if loose[0] in texts[s.id])
         add("loose", "todo", "prep_loose_n", f"/s/{where}", n=len(loose), what="; ".join(loose[:5]))
-    partial = [k for k in cited if k in known and not all(known[k].get(f) for f in ("author", "issued", "title"))]
+    partial = [k for k in cited if k in known and not (known[k].get("author") or known[k].get("editor"))
+               or k in known and not all(known[k].get(f) for f in ("issued", "title"))]
     if partial:
         add("partial", "todo", "prep_partial_list", "/references", what=", ".join("@" + k for k in partial))
     if not cited and not loose:

@@ -74,3 +74,7 @@ def test_statement_section_comes_before_a_mention_and_typed_references_are_not_c
     items = {i["id"]: i for i in prepare.checklist(project)}
     assert "Financiamento" in items["funding"]["detail"]
     assert before.startswith("4 ") and items["total"]["detail"].startswith("7 ")
+
+
+def test_a_country_and_a_year_are_not_a_citation():
+    assert grounding.loose_citations("- França (2018). O consórcio saiu, diz Souza (2021).") == ["Souza (2021)"]

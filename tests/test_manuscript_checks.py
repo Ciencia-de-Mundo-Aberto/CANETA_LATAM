@@ -159,6 +159,11 @@ def test_very_long_sentences():
     assert "81 palavras" in said(" ".join(words * 9) + ".") and said(" ".join(words * 7) + ".") == ""
 
 
+def test_sentences_end_before_a_citation_in_the_text_and_at_each_item():
+    words = " ".join("uma planta cresce devagar perto daquele rio enquanto chove".split() * 4)
+    assert said(f"{words}. @souza2021 viu que {words}.") == "" and said(f"- {words}\n- {words}\n- fim.") == ""
+
+
 def test_acronyms_are_explained_once_in_the_manuscript():
     assert "PNCE" in said("Seguimos o PNCE nesta etapa.") and "XXX" not in said("Conferir XXX depois.")
     assert said("Seguimos o PNCE nesta etapa.", "O Plano Nacional de Ciência (PNCE) existe.") == ""
@@ -214,6 +219,13 @@ def test_references_never_cited_and_warnings_before_the_export(project):
     assert "@parada2020" in items["uncited"] and "@usada2020" not in items["uncited"]
     warned = " ".join(export.warnings(project))
     assert "@perdida2021" in warned and "Introdução" in warned and "Discussão" in warned
+
+
+def test_a_book_with_editors_only_is_complete(project):
+    project.save_references([{"id": "org2014", "type": "book", "title": "Livro", "editor": [{"family": "S"}],
+                              "issued": {"date-parts": [[2014]]}}])
+    project.add_section("Introdução", "intro", "Sabe-se disso [@org2014].\n")
+    assert "partial" not in {i["id"] for i in prepare.checklist(project)}
 
 
 def test_an_article_about_an_agency_does_not_declare_funding(project):
