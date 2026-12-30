@@ -37,6 +37,7 @@ UV_VERSION = "0.13.10"  # uv the Windows installer downloads when the machine ha
 UV_ASSETS = {"x86_64": "uv-x86_64-pc-windows-msvc.zip", "aarch64": "uv-aarch64-pc-windows-msvc.zip"}
 INSTALLERS = {"install.ps1": r'else \{ "(v[^"]+)" \}', "install.sh": r'CANETA_REF:-(v[^}]+)\}',
               "packaging/installer_gui.py": r'REF = "(v[^"]+)"'}
+APP_VERSION = r'__version__ = "([^"]+)"'  # shown in the footer, in the log and in checkpoints
 
 
 def sh(*cmd: str) -> None:
@@ -145,6 +146,9 @@ def main() -> None:
         ref = re.search(pattern, (ROOT / name).read_text(encoding="utf-8")).group(1)
         if ref != f"v{version}":
             sys.exit(f"{name} installs {ref}, but the version is {version}: update it first")
+    shown = re.search(APP_VERSION, (ROOT / "src/caneta/__init__.py").read_text(encoding="utf-8")).group(1)
+    if shown != version:
+        sys.exit(f"src/caneta/__init__.py says {shown}, but the version is {version}: update it first")
     out.mkdir(parents=True)
 
     # 1) per-platform folders (the installers download CANETA from GitHub)
