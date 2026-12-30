@@ -49,3 +49,19 @@ uv run python scripts/evaluate_suggestions.py --tests build/abstracts.jsonl --ar
 
 Para medir também modelos de semelhança de significado, instale `sentence-transformers` e `model2vec` num ambiente à
 parte e acrescente `--models all`. Os resumos de teste são artigos reais e nunca entram no perfil da revista.
+
+## A página web
+
+`web/` tem a página estática em português, espanhol e inglês. O texto da pessoa não sai do navegador: a página só
+baixa a lista e as regras de texto do próprio site, e a política de segurança dela bloqueia qualquer outro endereço.
+
+```bash
+uv run python scripts/build_site.py            # monta build/site
+python -m http.server -d build/site            # abra http://localhost:8000
+```
+
+O fluxo [`page.yml`](../.github/workflows/page.yml) refaz a lista e a página toda semana. Ele só publica quando duas
+coisas estão ligadas no GitHub:
+
+1. **Settings → Pages → Source:** GitHub Actions.
+2. **Settings → Secrets and variables → Actions → Variables:** `CANETA_PAGE` com o valor `on`.

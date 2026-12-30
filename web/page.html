@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="{{ t.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t.page_title }}</title>
+<meta name="description" content="{{ t.description }}">
+<meta property="og:title" content="{{ t.title }}">
+<meta property="og:description" content="{{ t.description }}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="{{ root }}caneta.svg" type="image/svg+xml">
+{% for code, path in pages.items() %}<link rel="alternate" hreflang="{{ code }}" href="{{ root }}{{ path }}">
+{% endfor %}<link rel="stylesheet" href="{{ root }}style.css?v={{ version }}">
+<script type="module" src="{{ root }}app.js?v={{ version }}"></script>
+</head>
+<body data-root="{{ root }}" data-version="{{ version }}" data-bytes="{{ list_bytes }}">
+<header>
+  <a class="brand" href="{{ repo }}"><img src="{{ root }}caneta.svg" alt="" width="32" height="32"> CANETA</a>
+  <nav aria-label="{{ t.lang_nav }}">
+    {% for code, name in names.items() %}<a href="{{ root }}{{ pages[code] }}" lang="{{ code }}" hreflang="{{ code }}"{% if code == lang %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+</header>
+<main>
+  <section class="ask">
+    <div class="wrap">
+      <h1>{{ t.title }}</h1>
+      <p class="intro">{{ t.intro.replace('{n}', count) }}</p>
+      {% if meta.sample %}<p class="sample">{{ t.sample }}</p>{% endif %}
+      <form id="ask">
+        <label for="text">{{ t.text_label }}</label>
+        <textarea id="text" name="text" rows="9" placeholder="{{ t.text_ph }}" spellcheck="false" autocomplete="off"></textarea>
+        <div class="actions">
+          <button type="submit" id="go">{{ t.submit }}</button>
+          <button type="button" id="example" class="quiet">{{ t.example }}</button>
+          <p class="private">{{ t.private }}</p>
+        </div>
+      </form>
+      <noscript><p class="sample">{{ t.noscript }}</p></noscript>
+    </div>
+  </section>
+
+  <section class="found wrap" id="found" aria-live="polite" hidden>
+    <h2 id="found-title" tabindex="-1"></h2>
+    <p id="found-note"></p>
+    <div class="filters" id="filters">
+      <label for="region">{{ t.region }}
+        <select id="region">{% for r in ['la', 'ib', 'all'] %}<option value="{{ r }}">{{ t['region_' ~ r] }}</option>{% endfor %}</select></label>
+      <label for="accepts">{{ t.accepts }}
+        <select id="accepts"><option value="">{{ t.accepts_any }}</option>{% for code, name in names.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
+    </div>
+    <ol id="results"></ol>
+    <button type="button" id="more" class="quiet" hidden>{{ t.more }}</button>
+  </section>
+
+  <section class="notes wrap">
+    <div>
+      <h2>{{ t.before_title }}</h2>
+      <ul>{% for x in t.before %}<li>{{ x }}</li>{% endfor %}</ul>
+    </div>
+    <div>
+      <h2>{{ t.how_title }}</h2>
+      <p>{{ t.how }}</p>
+      <p>{{ list_note }}</p>
+    </div>
+  </section>
+
+  <section class="app">
+    <div class="wrap">
+      <h2>{{ t.app_title }}</h2>
+      <p>{{ t.app_text }}</p>
+      <a class="button" href="{{ repo }}/releases/latest">{{ t.app_button }}</a>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <a href="{{ repo }}">{{ t.code }}</a>
+    <a href="{{ repo }}/blob/main/MANIFESTO.md">{{ t.manifesto }}</a>
+    <a href="{{ repo }}/issues">{{ t.report }}</a>
+    <a href="https://doaj.org">DOAJ (CC0)</a>
+  </div>
+</footer>
+<script type="application/json" id="texts">{{ texts_json }}</script>
+</body>
+</html>
