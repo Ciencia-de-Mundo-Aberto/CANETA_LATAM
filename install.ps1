@@ -7,7 +7,7 @@
 $ErrorActionPreference = "Stop"
 $repo = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 $raw = "https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
-$ref = if ($env:CANETA_REF) { $env:CANETA_REF } else { "v0.1.11" }
+$ref = if ($env:CANETA_REF) { $env:CANETA_REF } else { "v0.1.12" }
 
 Write-Host ""
 Write-Host "  CANETA - Central de Assistencia e Navegacao para Escrita de Textos Avancados" -ForegroundColor Green
@@ -21,11 +21,12 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "[1/3] uv ja instalado."
 }
 
+Write-Host "      Se a CANETA estiver aberta, salve o texto e feche-a antes de continuar."
 Write-Host "[2/3] Baixando e instalando a CANETA $ref do GitHub (1 a 3 minutos)..."
 # Sempre pelo endereco, nunca pelo nome: no PyPI existe outro pacote chamado 'caneta'.
 # Opcional: $env:CANETA_OCR = "1" inclui o OCR para PDFs digitalizados (+~80 MB). PDFs recentes nao precisam.
-# Opcional: $env:CANETA_SEMANTIC = "1" inclui a busca por significado (+~550 MB), que melhora muito as
-# sugestoes de revista. Se ela ja estava ativa, a atualizacao a mantem.
+# Opcional: $env:CANETA_SEMANTIC = "1" inclui a busca por significado (+~550 MB), que ordena os
+# artigos encontrados pela semelhanca com o texto. Se ela ja estava ativa, a atualizacao a mantem.
 $extra = if ($env:CANETA_OCR -eq "1") { @("--with", "rapidocr-onnxruntime>=1.4.4") } else { @() }
 $cfg = Join-Path $(if ($env:CANETA_HOME) { $env:CANETA_HOME } else { Join-Path $HOME ".caneta" }) "config.json"
 $semantic = ($env:CANETA_SEMANTIC -eq "1") -or ((Test-Path $cfg) -and ((Get-Content $cfg -Raw) -match '"semantic":\s*true'))

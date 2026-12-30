@@ -9,7 +9,7 @@ set -eu
 
 REPO="https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 RAW="https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
-REF="${CANETA_REF:-v0.1.11}"
+REF="${CANETA_REF:-v0.1.12}"
 
 printf '\n  CANETA - Central de Assistência e Navegação para Escrita de Textos Avançados\n\n'
 
@@ -22,13 +22,14 @@ else
   echo "[1/2] uv já instalado."
 fi
 
+echo "      Se a CANETA estiver aberta, salve o texto e feche-a antes de continuar."
 echo "[2/2] Baixando e instalando a CANETA $REF do GitHub (1 a 3 minutos)..."
 # Sempre pelo endereço, nunca pelo nome: no PyPI existe outro pacote chamado 'caneta'.
 # Opcional: CANETA_OCR=1 inclui o OCR para PDFs digitalizados (+~80 MB). PDFs recentes não precisam.
 EXTRA=""
 if [ "${CANETA_OCR:-}" = "1" ]; then EXTRA="--with rapidocr-onnxruntime>=1.4.4"; fi
-# Opcional: CANETA_SEMANTIC=1 inclui a busca por significado (+~550 MB), que melhora muito as sugestões
-# de revista. Se ela já estava ativa, a atualização a mantém.
+# Opcional: CANETA_SEMANTIC=1 inclui a busca por significado (+~550 MB), que ordena os artigos
+# encontrados pela semelhança com o texto. Se ela já estava ativa, a atualização a mantém.
 SEMANTIC="${CANETA_SEMANTIC:-}"
 CFG="${CANETA_HOME:-$HOME/.caneta}/config.json"
 if [ -f "$CFG" ] && grep -Eq '"semantic": *true' "$CFG"; then SEMANTIC=1; fi

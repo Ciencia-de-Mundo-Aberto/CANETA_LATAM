@@ -118,6 +118,9 @@ COMO INSTALAR (precisa de internet; leva de 1 a 3 minutos; a CANETA é baixada d
 
   Linux: descompacte CANETA-{version}-linux.zip e rode no terminal:  sh install.sh
 
+PARA ATUALIZAR
+  Salve o texto, feche a CANETA e instale por cima. Os projetos continuam em Documentos/CANETA.
+
 DEPOIS DE INSTALAR
   A CANETA abre no navegador. Para abrir de novo: Menu Iniciar > CANETA (Windows) ou o comando  caneta
   A janela/terminal do servidor precisa ficar aberta enquanto você escreve; feche-a para encerrar.

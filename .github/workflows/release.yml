@@ -99,5 +99,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG @files --clobber
           } else {
-            gh release create $env:TAG @files --verify-tag --title "CANETA ${{ steps.version.outputs.version }}" --notes-file LEIA-ME.txt
+            # what changed, written for who uses it; without that file, the installation guide
+            $notes = Join-Path $env:GITHUB_WORKSPACE "docs/lancamentos/$env:TAG.md"
+            if (-not (Test-Path $notes)) { $notes = "LEIA-ME.txt" }
+            gh release create $env:TAG @files --verify-tag --title "CANETA ${{ steps.version.outputs.version }}" --notes-file $notes
           }

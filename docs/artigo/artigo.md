@@ -111,7 +111,7 @@ Foi a gota d'água. A celebração tornou concreto o problema, mas a crítica, p
 
 # 5 A CANETA
 
-A CANETA (Central de Assistência e Navegação para Escrita de Textos Avançados) é um assistente aberto de escrita científica que acompanha o autor desde o rascunho até a submissão, uma seção por vez, com foco em revistas de acesso aberto diamante da América Latina [@caneta2026]. É um aplicativo local, que abre no navegador e roda em 127.0.0.1, distribuído com instaladores para Windows, macOS e Linux. A interface está disponível em português, espanhol e inglês. Este artigo descreve o programa como ele estava em dezembro de 2026, com as mudanças feitas depois da versão 0.1.11, ainda em estágio alfa. O código está em <https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM>.
+A CANETA (Central de Assistência e Navegação para Escrita de Textos Avançados) é um assistente aberto de escrita científica que acompanha o autor desde o rascunho até a submissão, uma seção por vez, com foco em revistas de acesso aberto diamante da América Latina [@caneta2026]. É um aplicativo local, que abre no navegador e roda em 127.0.0.1, distribuído com instaladores para Windows, macOS e Linux. A interface está disponível em português, espanhol e inglês. Este artigo descreve a versão 0.1.12, de dezembro de 2026, ainda em estágio alfa. O código está em <https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM>.
 
 Um princípio orienta as funções descritas a seguir: quem escreve é o autor. Por padrão, a CANETA aponta problemas e pergunta, mas não redige. A Figura 2 contrasta esse fluxo com o do LeapSpace.
 
@@ -253,13 +253,17 @@ Lucas Gouveia Omena Lopes: conceituação, análise formal, software, escrita (r
 
 Luana Marina de Castro Mendonça: validação, escrita (revisão e edição).
 
+# Financiamento
+
+Este trabalho não recebeu financiamento.
+
 # Conflito de interesses
 
 Lucas Gouveia Omena Lopes é o desenvolvedor da CANETA, o software descrito e comparado neste artigo. A CANETA é software livre, distribuído gratuitamente sob a licença AGPL-3.0. Os autores declaram não haver outros conflitos de interesses, financeiros ou não financeiros, relacionados a este trabalho.
 
 # Anexo: a CANETA aplicada a este artigo {.unnumbered}
 
-Este artigo foi revisado e editado com a própria ferramenta que descreve, nas versões 0.1.5 e 0.1.6 da CANETA, em duas sessões de trabalho realizadas em 27 e 28 de outubro de 2026. As seções A.1 a A.7 declaram o que a ferramenta fez nessas sessões e o que permaneceu sob a decisão do autor. Os números provêm do registro de eventos do projeto (log.jsonl), mantido automaticamente pela CANETA. A seção A.8 trata da revisão posterior, de dezembro de 2026. Algumas funções mudaram desde outubro; a Seção 5 descreve o programa atual.
+Este artigo foi revisado e editado com a própria ferramenta que descreve, nas versões 0.1.5 e 0.1.6 da CANETA, em duas sessões de trabalho realizadas em 27 e 28 de outubro de 2026. As seções A.1 a A.7 declaram o que a ferramenta fez nessas sessões e o que permaneceu sob a decisão do autor. Os números provêm do registro de eventos do projeto (log.jsonl), mantido automaticamente pela CANETA. A seção A.8 trata da revisão posterior, de dezembro de 2026. Algumas funções mudaram desde outubro; a Seção 5 descreve a versão 0.1.12.
 
 ## A.1 Ponto de partida
 
@@ -287,7 +291,7 @@ Na síntese qualitativa do autor, os apontamentos se concentraram em evidências
 
 ## A.3 Decisões do autor
 
-O autor decidiu individualmente o que fazer com cada apontamento:
+O autor decidiu o que fazer com cada um dos 93 apontamentos. A tabela conta as decisões registradas:
 
 | Decisão | Quantidade |
 |:------------------------------------------------------------|------------:|
@@ -297,7 +301,7 @@ O autor decidiu individualmente o que fazer com cada apontamento:
 | Marcado como já resolvido | 3 |
 | Rejeitado, com motivo registrado | 4 |
 
-As decisões somam 94, uma a mais que os 93 grupos da seção A.2. A diferença será conferida no registro do projeto antes da versão final.
+O registro anota cada decisão no momento em que ela é tomada, inclusive quando um apontamento é decidido de novo. Por isso, a soma da tabela (94) pode passar do número de apontamentos.
 
 Os quatro apontamentos rejeitados tratavam de questões que o autor considerou suficientemente documentadas ou implícitas no texto. Os motivos estão registrados no projeto.
 
@@ -330,7 +334,7 @@ Nessas sessões, a ferramenta não acrescentou referências nem produziu dados o
 
 ## A.7 Transparência e reprodutibilidade
 
-O registro completo do projeto, que inclui seções, histórico de versões, rodadas de revisão, decisões e chamadas de IA, pode ser exportado em um único arquivo .caneta. O endereço do arquivo deste artigo será informado na versão final. O código da CANETA está em <https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM> [@caneta2026].
+O registro completo do projeto, que inclui seções, histórico de versões, rodadas de revisão, decisões e chamadas de IA, pode ser exportado em um único arquivo .caneta. O código da CANETA está em <https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM> [@caneta2026].
 
 ## A.8 Revisão de dezembro de 2026
 

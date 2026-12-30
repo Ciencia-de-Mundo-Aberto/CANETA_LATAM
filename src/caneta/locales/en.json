@@ -442,7 +442,7 @@
  "extras_title": "Optional features (run on your computer)",
  "extras_intro": "None of this is installed by default. Turn it on only if you need it; the download happens once.",
  "extra_semantic": "Meaning-based search",
- "extra_semantic_desc": "Local multilingual embeddings (potion-multilingual-128M model): finds journals and papers similar to your text even in another language. Improves journal choice, result ordering and the passages used for comparison. Your text never leaves the computer.",
+ "extra_semantic_desc": "Local multilingual embeddings (potion-multilingual-128M model): recognises papers similar to your text even in another language. Improves result ordering and the passages used for comparison. Your text never leaves the computer.",
  "active": "on",
  "turn_off": "Turn off",
  "turn_on": "Turn on",

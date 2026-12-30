@@ -14,10 +14,10 @@ foi feita com um assistente de IA externo à CANETA. A tese, a ordem dos argumen
 | 6, tabela | LeapSpace "disponível desde o 1.º trimestre de 2026" | "Anunciado para" essa data. É o que diz o comunicado, de novembro de 2025 |
 | 7 | Estudo "encomendado pela Science Europe e pela cOAlition S" | Encomendado pela cOAlition S, com apoio da Science Europe |
 | 2.1 | A capacidade de formação "não encontra paralelo na região" | Frase retirada. Hostins (2006) fala em modelo próprio, comparado com Argentina, Chile e Uruguai, e não vai tão longe |
-| 5, 8 e referência | Versões 0.1.2, 0.1.6 e 0.1.8 para o mesmo programa | Uma só: 0.1.11, com as mudanças de dezembro. O Anexo mantém 0.1.5 e 0.1.6, usadas em outubro |
+| 5, 8 e referência | Versões 0.1.2, 0.1.6 e 0.1.8 para o mesmo programa | Uma só: 0.1.12. O Anexo mantém 0.1.5 e 0.1.6, usadas em outubro |
 | 5 e A.7 | Endereço antigo do repositório | Endereço atual |
 | 3.1 e 3.2 | Título "3.2" no meio de uma lista | Lista e título separados |
-| Anexo A.7 | "[LACUNA: indicar onde o arquivo .caneta...]" | "Será informado na versão final" |
+| Anexo A.7 | "[LACUNA: indicar onde o arquivo .caneta...]" | Frase retirada. O texto diz que o projeto cabe em um arquivo `.caneta`, sem dizer onde ele fica |
 | Primeira página | Abstract vazio, logotipo e rodapé "ScieElo Preprints" | Abstract escrito a partir do Resumo; "Preprint em revisão" no rodapé |
 | Primeira página | E-mail do primeiro autor | Só os ORCIDs, porque o repositório é público |
 
@@ -46,15 +46,20 @@ foi feita com um assistente de IA externo à CANETA. A tese, a ordem dos argumen
 - Um parágrafo na Seção 2.2, com duas referências conferidas na página de cada instituição: a Universidade da Califórnia
   voltou a assinar com a Elsevier em 2021, e a Alemanha, em 2023.
 - A seção A.8, que declara esta revisão.
+- A declaração de que o trabalho não recebeu financiamento.
+- Em A.3, a explicação de que a tabela conta decisões, e não apontamentos.
 
-## O que falta, e só os autores sabem
+## Respostas dos autores em 30 de dezembro
 
-1. **93 ou 94?** A Seção A.2 conta 93 grupos de apontamentos, e as decisões de A.3 somam 94. O `log.jsonl` do projeto
-   resolve. Por enquanto, o texto diz que a diferença será conferida.
-2. **Onde ficará o arquivo `.caneta` deste artigo.**
-3. **Financiamento.** O artigo não diz se houve apoio, e as revistas costumam pedir.
-4. **As duas referências novas e a frase de A.8:** ficam?
-5. **Contato para correspondência**, se quiserem um público.
+- **Financiamento:** não houve.
+- **Apontamentos:** são 93. A tabela de A.3 soma 94 porque conta decisões. O programa grava uma linha no `log.jsonl` a
+  cada decisão, inclusive quando um apontamento é reaberto e decidido de novo. Qual delas se repetiu só se vê no arquivo.
+
+## O que falta
+
+1. **Onde ficará o arquivo `.caneta` deste artigo.** Ainda sem lugar definido.
+2. **As duas referências novas e a frase de A.8:** ficam?
+3. **Contato para correspondência**, se quiserem um público.
 
 Não foi possível reabrir a reportagem do Guardian (Buranyi, 2017) para conferir a margem de 36%. O número é o do
 manuscrito original.

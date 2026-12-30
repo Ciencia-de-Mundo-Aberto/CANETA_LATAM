@@ -30,7 +30,7 @@ from tkinter import scrolledtext, ttk
 
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 REPO = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
-REF = "v0.1.11"  # kept equal to the project version by scripts/build_release.py
+REF = "v0.1.12"  # kept equal to the project version by scripts/build_release.py
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 VERSIONS = BUNDLE / "tested-versions.txt"  # library versions of this release, put here by build_release.py
 BRAND, ACCENT = "#123c3a", "#f2c14e"
@@ -121,8 +121,8 @@ class Installer:
         options.pack(fill="x", pady=(10, 0))
         self.semantic = tk.BooleanVar(value=semantic_was_on())
         tk.Checkbutton(options, variable=self.semantic, bg="white", anchor="w", justify="left", text=(
-            "Busca por significado (+≈550 MB): sugestões de revista bem melhores para textos ensaísticos ou "
-            "interdisciplinares. Pode ser ativada depois, em Configurações."), wraplength=600).pack(fill="x")
+            "Busca por significado (+≈550 MB): artigos em ordem de semelhança com o seu texto, mesmo em "
+            "outro idioma. Pode ser ativada depois, em Configurações."), wraplength=600).pack(fill="x")
         self.ocr = tk.BooleanVar(value=False)
         tk.Checkbutton(options, variable=self.ocr, bg="white", anchor="w", text=(
             "OCR para PDFs digitalizados (+≈80 MB). PDFs digitais comuns não precisam.")).pack(fill="x")

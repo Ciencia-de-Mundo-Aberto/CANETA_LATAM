@@ -442,7 +442,7 @@
  "extras_title": "Recursos opcionais (rodam no seu computador)",
  "extras_intro": "Nada disso é instalado por padrão. Ative só se precisar; o download acontece uma única vez.",
  "extra_semantic": "Busca por significado",
- "extra_semantic_desc": "Embeddings multilíngues locais (modelo potion-multilingual-128M): encontra revistas e artigos parecidos com o seu texto mesmo em outro idioma (hidroides ↔ hydroids ↔ hidrozoos). Melhora a escolha da revista, a ordem dos resultados da busca e os trechos usados na comparação. O texto não sai do computador.",
+ "extra_semantic_desc": "Embeddings multilíngues locais (modelo potion-multilingual-128M): reconhece artigos parecidos com o seu texto mesmo em outro idioma (hidroides ↔ hydroids ↔ hidrozoos). Melhora a ordem dos resultados da busca e os trechos usados na comparação. O texto não sai do computador.",
  "active": "ativa",
  "turn_off": "Desativar",
  "turn_on": "Ativar",

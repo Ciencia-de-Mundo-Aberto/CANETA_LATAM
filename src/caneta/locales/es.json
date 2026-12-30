@@ -442,7 +442,7 @@
  "extras_title": "Recursos opcionales (corren en tu computadora)",
  "extras_intro": "Nada de esto se instala por defecto. Actívalo solo si lo necesitas; la descarga ocurre una sola vez.",
  "extra_semantic": "Búsqueda por significado",
- "extra_semantic_desc": "Embeddings multilingües locales (modelo potion-multilingual-128M): encuentra revistas y artículos parecidos a tu texto aunque estén en otro idioma. Mejora la elección de revista, el orden de los resultados y los fragmentos usados en la comparación. El texto no sale de tu computadora.",
+ "extra_semantic_desc": "Embeddings multilingües locales (modelo potion-multilingual-128M): reconoce artículos parecidos a tu texto aunque estén en otro idioma. Mejora el orden de los resultados y los fragmentos usados en la comparación. El texto no sale de tu computadora.",
  "active": "activa",
  "turn_off": "Desactivar",
  "turn_on": "Activar",
