@@ -14,11 +14,11 @@ import difflib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .. import ai_text, config, grounding, prompts, references, style
+from .. import ai_text, config, discovery, evidence, grounding, prompts, references, style
 from ..llm.base import NullProvider, Provider
 from ..project import Project, ProjectError, now, read_json, write_json
 from ..sections import fold
-from . import anchoring
+from . import anchoring, citations
 from .schemas import (
     ACCEPTED,
     DEFERRED,
@@ -93,11 +93,9 @@ def _context(project: Project, section_id: str) -> dict:
     }
 
 
-def cited_reference_block(project: Project, text: str, max_chars: int = 700) -> str:
-    """Labels + the best basis of each work this section cites (abstract, full-text excerpts, page text or
+def cited_reference_block(project: Project, text: str, max_chars: int = 1500) -> str:
+    """Labels + what there is to read of each work this section cites (abstract, full-text excerpts, page text or
     only the title), for the references reviewer. Local only: completing references is a separate step."""
-    from ..discovery import reference_context
-
     refs = {r["id"]: r for r in project.references()}
     lines = []
     for key in references.cited_keys(text):
@@ -105,8 +103,8 @@ def cited_reference_block(project: Project, text: str, max_chars: int = 700) -> 
         if not ref:
             lines.append(f"- @{key}: (NÃO consta nas referências do projeto)")
             continue
-        kind, basis = reference_context(project, ref, max_chars, text)
-        lines.append(f"- @{key}: {references.label(ref)}\n  {kind}: {basis}")
+        basis = evidence.basis(project, ref, text, max_chars) or "Só o título: (nenhum resumo ou texto disponível)"
+        lines.append(f"- @{key}: {references.label(ref)}\n  {basis}")
     return "\n".join(lines) or "(a seção não cita nenhuma referência)"
 
 
@@ -164,11 +162,11 @@ def make_groups(findings: list[dict], number: int) -> list[dict]:
         groups.append({
             "id": f"G{number}-{n:02d}", "state": OPEN, "prioridade": top["prioridade"], "rotulo": top["rotulo"],
             "excerpt": top["excerpt"], "descricao": top["descricao"], "acao_sugerida": top.get("acao_sugerida"),
-            "perguntas": list(dict.fromkeys(norm(f["pergunta"]) for f in members if norm(f.get("pergunta")))),
             "edit": edited["edit"] if edited else None, "edit_by": edited["role"] if edited else None, "roles": roles,
             "support": len(roles),
-            "members": [{"role": f["role"], "prioridade": f["prioridade"], "descricao": f["descricao"]}
-                        for f in members],
+            "members": [{"role": f["role"], "prioridade": f["prioridade"], "descricao": f["descricao"],
+                         "pergunta": norm(f.get("pergunta")), "acao_sugerida": f.get("acao_sugerida"),
+                         "source": f.get("source")} for f in sorted(members, key=lambda f: f is not top)],
         })
     return groups
 
@@ -190,10 +188,13 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     known = {r["id"] for r in refs}
     material = material_text(project)
     rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs)
+    fulltexts = {r["id"]: full for r in refs if r["id"] in references.cited_keys(text)
+                 and (full := discovery.read_fulltext(project, r))}
+    rule_findings += grounding.check_numbers_against_fulltext(text, fulltexts)
     kept_rules, _ = anchoring.screen(rule_findings, text, "fundamentacao", cap=20, strict_quote=False)
     write_json(folder / "outputs" / "fundamentacao.json", {"findings": kept_rules})
     findings = list(kept_rules)
-    verdicts, errors = {}, {}
+    verdicts, errors, screened, checked = {}, {}, {}, []
 
     # 1b) grammar/style without AI (LanguageTool), only when the author turned it on
     if style.enabled():
@@ -214,7 +215,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
         def one(role: str):
             prompt = build_prompt(project, section_id, role, text, assisted)
             log(f"[{role}] revisando com {provider.name} {provider.model}…")
-            res = provider.complete(prompt, schema=finding_schema(assisted), on_log=None)
+            schema = finding_schema(assisted) | ({"citacoes": citations.SCHEMA} if role == "referencias" else {})
+            res = provider.complete(prompt, schema=schema, on_log=None)
             project.log_ai("review", provider.name, provider.model, prompt, res.ok, section_id, res.duration_s)
             return role, res
 
@@ -229,6 +231,10 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
                 if not assisted:  # whatever the model sent, only its questions reach the author
                     kept = [anchoring.ask_only(f, text) for f in kept]
                 verdicts[role] = (res.data or {}).get("parecer")
+                screened[role] = {"kept": len(kept), "discarded": len(discarded)}
+                if role == "referencias":
+                    checked = citations.check(project, text, (res.data or {}).get("citacoes"))
+                    kept += citations.findings(checked)
                 write_json(folder / "outputs" / f"{role}.json", {"findings": kept, "discarded": discarded,
                                                                  "parecer": verdicts[role]})
                 log(f"[{role}] {len(kept)} apontamento(s), {len(discarded)} descartado(s) por falta de âncora")
@@ -236,7 +242,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
 
     groups = make_groups(findings, number)
     data = {"round": number, "section": section_id, "created_at": now(), "provider": provider.name,
-            "model": provider.model, "verdicts": verdicts, "errors": errors, "groups": groups,
+            "model": provider.model, "verdicts": verdicts, "errors": errors, "screened": screened,
+            "citations": checked, "groups": groups,
             "text_sha": _sha(text)}
     _save_round(project, section_id, number, data)
     if Project(project.path).section(section_id).state == "in_review":  # the author may have approved it meanwhile

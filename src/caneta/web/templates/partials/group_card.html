@@ -3,14 +3,19 @@
   <header>
     <span class="badge pr-{{ g.prioridade }}">{{ g.prioridade }}</span>
     <span class="badge">{{ g.rotulo }}</span>
-    <span class="muted small">{{ g.roles | join(' · ') }}{% if g.support > 1 %} · {{ g.support }} {{ t('reviewers_agree') }}{% endif %}</span>
+    <span class="muted small">{% for r in g.roles %}{{ t('role_' ~ r) }}{{ ' · ' if not loop.last }}{% endfor %}{% if g.support > 1 %} · {{ g.support }} {{ t('reviewers_agree') }}{% endif %}</span>
     <span class="spacer"></span>
     <span class="badge gs-{{ g.state }}">{{ g.state }}</span>
   </header>
   <blockquote>“{{ g.excerpt }}”</blockquote>
-  <p>{{ g.descricao }}</p>
-  {% for q in g.perguntas or [] %}<p class="ask"><strong>{{ t('question') }}:</strong> {{ q }}</p>{% endfor %}
-  {% if g.acao_sugerida %}<p class="small"><strong>{{ t('suggested_action') }}:</strong> {{ g.acao_sugerida }}</p>{% endif %}
+  {# reviewers may point at the same passage for different reasons: each reason keeps its own question #}
+  {% for m in g.members | unique(attribute='descricao') %}
+  {% if m.source %}<blockquote class="source"><strong>{{ t('source_says') }}</strong> “{{ m.source.text }}” <small class="muted">[@{{ m.source.key }}], {{ t('found_in_' ~ m.source.kind) }}</small></blockquote>{% endif %}
+  <p>{% if g.members | length > 1 %}<strong>{{ t('role_' ~ m.role) }}:</strong> {% endif %}{{ m.descricao }}</p>
+  {% if m.pergunta %}<p class="ask"><strong>{{ t('question') }}:</strong> {{ m.pergunta }}</p>{% endif %}
+  {% set action = m.acao_sugerida if m.acao_sugerida is defined else (g.acao_sugerida if loop.first) %}{# older rounds keep it in the group #}
+  {% if action %}<p class="small"><strong>{{ t('suggested_action') }}:</strong> {{ action }}</p>{% endif %}
+  {% endfor %}
   {% if edit %}
     <p class="small diff"><del>{{ edit.find }}</del> → <ins>{{ edit.replace }}</ins></p>
   {% endif %}

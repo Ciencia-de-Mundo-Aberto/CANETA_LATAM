@@ -1,0 +1,28 @@
+{# what each reviewer concluded, including the ones that failed or whose findings were all discarded #}
+{% set screened = latest.screened or {} %}
+{% if latest.verdicts or latest.errors %}
+<ul class="verdicts small">
+  {% for role, v in latest.verdicts.items() %}{% set s = screened.get(role) or {} %}
+  <li><strong>{{ t('role_' ~ role) }}:</strong>
+    {% if v == 'aprovar' %}<span class="ok">{{ t('verdict_ok') }}</span>{% elif v == 'revisar' %}{{ t('verdict_review') }}{% else %}<span class="muted">{{ t('verdict_none') }}</span>{% endif %}{% if s %}, {{ t('verdict_findings', n=s.kept) }}{% if s.discarded %}, <span class="warn">{{ t('verdict_discarded', n=s.discarded) }}</span>{% endif %}{% endif %}</li>
+  {% endfor %}
+  {% for role, e in latest.errors.items() %}<li class="err"><strong>{{ t('role_' ~ role) }}:</strong> {{ t('verdict_failed') }} {{ e }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if not latest.groups %}
+  {% if not latest.verdicts and not latest.errors %}<div class="notice">{{ t('no_findings_rules') }}</div>
+  {% elif latest.errors or screened.values() | selectattr('discarded') | list or latest.verdicts.values() | reject('equalto', 'aprovar') | list %}<div class="notice warn">{{ t('no_findings_doubt') }}</div>
+  {% else %}<div class="notice ok">{{ t('no_findings') }}</div>{% endif %}
+{% endif %}
+{% if latest.citations %}
+<details class="citations" {{ 'open' if latest.citations | rejectattr('state', 'equalto', 'supports') | list }}>
+  <summary>{{ t('citations_checked', ok=latest.citations | selectattr('state', 'equalto', 'supports') | list | length, total=latest.citations | length) }}</summary>
+  <p class="small muted">{{ t('citations_checked_hint') }}</p>
+  <ul class="small">
+    {% for c in latest.citations %}
+    <li><span class="badge cite-{{ c.state }}">{{ t('cite_state_' ~ c.state) }}</span> <code>[@{{ c.key }}]</code> {{ c.sentence }}
+      {% if c.passage %}<br><span class="muted">{{ t('source_says') }} “{{ c.passage.text }}” ({{ t('found_in_' ~ c.passage.kind) }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}

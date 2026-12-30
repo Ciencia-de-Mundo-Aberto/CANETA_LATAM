@@ -76,7 +76,7 @@ def test_reviewers_ask_and_never_hand_over_the_text(client, intro, fake, monkeyp
     provider = with_ai(monkeypatch, fake(default={"parecer": "revisar", "findings": [FINDING]}))
     data = rounds.run_round(proj, sid, provider)
     group = data["groups"][0]
-    assert group["perguntas"] == ["De onde vem “pela metade”?"]
+    assert group["members"][0]["pergunta"] == "De onde vem “pela metade”?"
     assert group["edit"] is None and not group["acao_sugerida"]
     assert "em 31%" not in group["descricao"] and "[…]" in group["descricao"]  # a suggested sentence is cut
     assert '"edit"' not in provider.prompts[0] and "Quem escreve é o autor" in provider.prompts[0]

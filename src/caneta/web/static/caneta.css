@@ -113,6 +113,11 @@ article.group blockquote { margin: 8px 0; padding: 6px 10px; border-left: 3px so
 article.group .ask { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--brand-2); background: rgba(31,95,91,.08); }
 article.group h2.mine { font-size: 1.05rem; margin: 2px 0 8px; overflow-wrap: anywhere; }
 article.group blockquote, article.group code { overflow-wrap: anywhere; }
+article.group blockquote.source { border-left-color: var(--brand-2); }
+ul.verdicts { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 3px; }
+details.citations { margin: 8px 0 12px; } details.citations li { margin: 6px 0; overflow-wrap: anywhere; }
+.badge.cite-supports { background: rgba(46,125,79,.18); color: var(--ok); } .badge.cite-contradicts { background: rgba(179,38,30,.15); color: var(--err); }
+.badge.cite-partly, .badge.cite-absent, .badge.cite-unproven { background: rgba(242,193,78,.3); }
 .evidence { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; } .evidence p { margin: 4px 0; }
 .badge.rel-apoia { background: rgba(46,125,79,.18); color: var(--ok); } .badge.rel-contraria { background: rgba(179,38,30,.15); color: var(--err); }
 del { background: rgba(179,38,30,.15); text-decoration: line-through; } ins { background: rgba(46,125,79,.18); text-decoration: none; }

@@ -22,13 +22,13 @@ def strings(lang: str) -> dict:
 def translator(lang: str):
     own, base = strings(lang), strings("pt_BR")
 
-    def t(key: str, **kw) -> str:
+    def t(key: str, /, **kw) -> str:
         text = own.get(key) or base.get(key) or key
         return text.format(**kw) if kw else text
 
     return t
 
 
-def tr(key: str, **kw) -> str:
+def tr(key: str, /, **kw) -> str:
     """A string in the author's interface language, for messages written outside the templates."""
     return translator(config.load().lang)(key, **kw)
