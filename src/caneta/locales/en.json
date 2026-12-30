@@ -242,6 +242,7 @@
  "proposal_changed": "You changed the section after the AI started. Your text was kept and the proposal was put on top of it. Check the final text before accepting.",
  "proposal_left_out": "These passages from the AI were left out, because they changed sentences you also edited:",
  "job_open": "The result is ready. Save the text and open it here.",
+ "image_left_out": "FIGURE NOT INCLUDED: {name}. The file is not in the project folder. Copy it to the project's figures folder and point to figures/file-name",
  "edits": "Edits",
  "changes": "Differences",
  "final_text": "Final text (editable)",

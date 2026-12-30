@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import authors, references
+from . import authors, images, references
 from .project import Project
 
 CSL_DIR = Path(__file__).parent / "data" / "csl"
@@ -313,7 +313,7 @@ def _layout_args(project: Project, md: str) -> list[str]:
     wide tables fitted to the page, and numbered sections when the text refers to them (\\ref{sec:x})."""
     import os
 
-    paths = os.pathsep.join(str(p) for p in (project.path, project.path / "material" / "latex-source"))
+    paths = os.pathsep.join(str(p) for p in (project.path / f for f in images.FOLDERS))
     args = [f"--resource-path={paths}", f"--lua-filter={TABLE_FILTER}"]
     labels = set(re.findall(r"^# .*\{[^}]*#([^\s}]+)", md, re.M))
     if labels & set(re.findall(r"\\ref\{([^}]+)\}", md)):
@@ -530,7 +530,7 @@ def export(project: Project, fmt: str, only_approved: bool = False) -> Path:
         layout = _layout_args(project, md)
     if fmt == "docx":
         target = base.with_suffix(".docx")
-        pypandoc.convert_text(for_word(md, project.lang), "docx", format="markdown", outputfile=str(target),
+        pypandoc.convert_text(images.own_only(project, for_word(md, project.lang)), "docx", format="json", outputfile=str(target),
                               extra_args=cite_args + layout + _reference_doc(project))
         return target
     if fmt == "pdf":
@@ -538,7 +538,8 @@ def export(project: Project, fmt: str, only_approved: bool = False) -> Path:
         if not engine:
             raise ExportError("nenhum motor TeX encontrado (instale o tectonic) — exporte em .docx")
         target = base.with_suffix(".pdf")
-        pypandoc.convert_text(_without_word_only_images(md), "pdf", format="markdown", outputfile=str(target),
+        pypandoc.convert_text(images.own_only(project, _without_word_only_images(md)), "pdf", format="json",
+                              outputfile=str(target),
                               extra_args=cite_args + layout + [f"--pdf-engine={engine}"])
         return target
     raise ExportError(f"formato desconhecido: {fmt}")

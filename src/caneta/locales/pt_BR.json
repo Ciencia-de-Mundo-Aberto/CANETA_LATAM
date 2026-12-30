@@ -242,6 +242,7 @@
  "proposal_changed": "Você mudou a seção depois que a IA começou. O seu texto foi mantido e a proposta foi colocada por cima dele. Confira o texto final antes de aceitar.",
  "proposal_left_out": "Estes trechos da IA ficaram de fora, porque mudavam frases em que você também mexeu:",
  "job_open": "O resultado está pronto. Salve o texto e abra aqui.",
+ "image_left_out": "FIGURA NÃO INCLUÍDA: {name}. O arquivo não está na pasta do projeto. Copie-o para a pasta figures do projeto e aponte para figures/nome-do-arquivo",
  "edits": "Edições",
  "changes": "Diferenças",
  "final_text": "Texto final (editável)",

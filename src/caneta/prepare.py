@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from . import ai_text, authors, grounding, references
+from . import ai_text, authors, grounding, images, references
 from .i18n import tr, translator
 from .norms import KEYWORD, LIMITS, STATEMENTS
 from .project import Project
@@ -155,9 +155,8 @@ def checklist(project: Project) -> list[dict]:
     if still_open:
         add("findings", "check", "prep_findings_n", f"/s/{still_open[0][0].id}#revisao",
             n=sum(n for _, n in still_open), what=", ".join(s.title for s, _ in still_open))
-    images = [m.group(1) for m in re.finditer(r"!\[[^\]]*\]\(([^)\s]+)", whole) if not re.match(r"https?:", m.group(1))]
-    lost = [i for i in dict.fromkeys(images)
-            if not any((project.path / d / i).is_file() for d in ("", "material/latex-source"))]
+    links = [m.group(1) for m in re.finditer(r"!\[[^\]]*\]\(([^)\s]+)", whole)]
+    lost = [i for i in dict.fromkeys(links) if not images.ONLINE.match(i) and images.find(project, i) is None]
     if lost:
         add("figures", "todo", "prep_list", "", what=", ".join(lost))
 
