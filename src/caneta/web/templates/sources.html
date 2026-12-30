@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ t('sources_title') }} · {{ sec.title }}{% endblock %}
+{% block body %}
+<p><a href="/p/{{ proj.slug }}/s/{{ sec.id }}">← {{ sec.title }}</a></p>
+<h1>{{ t('sources_title') }}</h1>
+<p>{{ t('sources_intro') }}</p>
+<p class="muted small">{{ board.provider }} {{ board.model }} · {{ board.created_at[:16].replace('T',' ') }}</p>
+{% if error %}<div class="notice err">{{ error }}</div>{% endif %}
+{% if board.dropped %}<div class="notice">{{ t('passages_dropped', n=board.dropped) }}</div>{% endif %}
+{% if board.no_basis %}<div class="notice warn">{{ t('sources_without_basis') }} {% for k in board.no_basis %}{{ labels.get(k, k) }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+{% if not groups %}<div class="notice">{{ t('sources_none') }}</div>{% endif %}
+<div class="groups">
+{% for sentence, found in groups.items() %}
+  <article class="group">
+    <h2 class="mine">{{ sentence }}</h2>
+    {% if text.count(sentence) != 1 %}<div class="notice warn">{{ t('sentence_changed') }}</div>{% endif %}
+    {% for i in found %}
+    <section class="evidence rel-{{ i.relation }}">
+      <p><span class="badge rel-{{ i.relation }}">{{ t('rel_' ~ i.relation) }}</span> {{ labels.get(i.key, i.key) }}</p>
+      <blockquote>“{{ i.passage.text }}” <small class="muted">{{ t('found_in_' ~ i.passage.kind) }}</small></blockquote>
+      {% if i.why %}<p class="small">{{ i.why }}</p>{% endif %}
+      {% if i.key in cited_keys(sentence) %}<p class="ok small">✔ {{ t('cited_here') }} <code>[@{{ i.key }}]</code></p>
+      {% elif i.key in labels and text.count(sentence) == 1 and sec.state != 'approved' %}
+      <form hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/cite" hx-target="main" hx-select="main" hx-swap="outerHTML">
+        <input type="hidden" name="sentence" value="{{ sentence }}"><input type="hidden" name="key" value="{{ i.key }}">
+        <button class="small">{{ t('cite_here') }} [@{{ i.key }}]</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </article>
+{% endfor %}
+</div>
+{% endblock %}

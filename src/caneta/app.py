@@ -36,7 +36,7 @@ from .llm import registry
 from .llm.base import NoLLM
 from .review import rounds
 from .review.schemas import LABELS, PRIORITIES, ROLES
-from .sections import COMPARE_KINDS, ENRICH_KINDS, KINDS, STATES
+from .sections import COMPARE_KINDS, ENRICH_KINDS, KINDS, STATES, StateError
 
 HERE = Path(__file__).parent
 COOKIE = "caneta_session"
@@ -242,6 +242,8 @@ def create_app(token: str | None = None) -> FastAPI:
                       roles=ROLES, enrich=sec.kind in ENRICH_KINDS, compare=sec.kind in COMPARE_KINDS,
                       fulltext_keys=[r["id"] for r in refs if (r.get("caneta") or {}).get("fulltext") in
                                      ("pdf-layout", "pdf-plain-text", "pdf-ocr")],
+                      has_sources=bool(writing.board(proj, sid, "fontes")),
+                      has_comparison=bool(writing.board(proj, sid, "comparacao")),
                       next_sec=proj.next_open_section(), ref_label=references.label, LABELS=LABELS,
                       PRIORITIES=PRIORITIES)
 
@@ -376,6 +378,61 @@ def create_app(token: str | None = None) -> FastAPI:
                      text: str = Form(None)):
         return _proposal_job(request, slug, sid, "Edição pontual", writing.interactive_edit, instruction, selection,
                              text=text)
+
+    # ------------------------------------------------------------------ what the sources say (the author writes)
+    def _board_job(request, slug, sid, title, fn, path, keys, text):
+        busy = jobs.running(section_key(slug, sid))
+        if busy:
+            return job_response(request, busy)
+        proj = store.load(slug)
+        autosave(proj, sid, text)
+
+        def work(job):
+            fn(proj, sid, provider(), keys, on_log=job.say)
+            job.next_url = f"/p/{slug}/s/{sid}/{path}"
+
+        return job_response(request, jobs.start(title, work, key=section_key(slug, sid)))
+
+    @app.post("/p/{slug}/s/{sid}/sources", response_class=HTMLResponse)
+    def section_sources(request: Request, slug: str, sid: str, keys: list[str] = Form([]), text: str = Form(None)):
+        return _board_job(request, slug, sid, i18n.tr("tool_sources"), writing.suggest_sources, "sources", keys, text)
+
+    @app.post("/p/{slug}/s/{sid}/comparison", response_class=HTMLResponse)
+    def section_comparison(request: Request, slug: str, sid: str, keys: list[str] = Form([]), text: str = Form(None)):
+        return _board_job(request, slug, sid, i18n.tr("tool_table"), writing.compare_table, "comparison", keys, text)
+
+    @app.get("/p/{slug}/s/{sid}/sources", response_class=HTMLResponse)
+    def sources_view(request: Request, slug: str, sid: str, error: str = ""):
+        return _board_page(request, slug, sid, "fontes", "sources.html", error=error)
+
+    @app.get("/p/{slug}/s/{sid}/comparison", response_class=HTMLResponse)
+    def comparison_view(request: Request, slug: str, sid: str):
+        return _board_page(request, slug, sid, "comparacao", "comparison.html")
+
+    def _board_page(request, slug, sid, name, template, **ctx):
+        proj = store.load(slug)
+        data = writing.board(proj, sid, name)
+        if not data:
+            return RedirectResponse(f"/p/{slug}/s/{sid}", status_code=303)
+        groups: dict[str, list[dict]] = {}
+        for item in data.get("items", []):
+            groups.setdefault(item["sentence"], []).append(item)
+        return render(request, template, proj=proj, sec=proj.section(sid), board=data, groups=groups,
+                      text=proj.read_section(sid),
+                      labels={r["id"]: references.label(r) for r in proj.references()},
+                      cited_keys=references.cited_keys, mark_numbers=writing.mark_numbers, **ctx)
+
+    @app.post("/p/{slug}/s/{sid}/cite", response_class=HTMLResponse)
+    def section_cite(request: Request, slug: str, sid: str, sentence: str = Form(...), key: str = Form(...)):
+        """The author picked a source for a sentence, on the page that shows what the source says."""
+        error = ""
+        try:
+            writing.cite(store.load(slug), sid, sentence.replace("\r\n", "\n"), key)
+        except writing.WritingError as exc:
+            error = str(exc)
+        except StateError:
+            error = i18n.tr("approved_notice")
+        return _board_page(request, slug, sid, "fontes", "sources.html", error=error)
 
     @app.post("/p/{slug}/s/{sid}/enrich", response_class=HTMLResponse)
     def section_enrich(request: Request, slug: str, sid: str, keys: list[str] = Form([]), text: str = Form(None)):

@@ -29,7 +29,9 @@ OWN_WORK = re.compile(
     re.IGNORECASE)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%|\b\d+(?:[.,]\d+)?\b")
 CLAUSE = re.compile(r"[;,](?![^\[]*\])|\b(?:enquanto|whereas|while|mientras)\b")
-SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(])")
+# not after "et al.", "Fig.", "cf."…, which are followed by "(" or a capital in the middle of a sentence
+SENTENCE = re.compile(r"(?<=[.!?])(?<!\bal\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\bex\.)(?<!\bp\.)(?<!\bpp\.)(?<!\b[Ff]ig\.)"
+                      r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(])")
 
 
 def finding(rule: str, excerpt: str, description: str, priority: str = "média", label: str = "Evidência insuficiente",

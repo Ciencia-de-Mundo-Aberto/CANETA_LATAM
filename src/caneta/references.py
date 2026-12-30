@@ -25,6 +25,17 @@ def cited_keys(text: str) -> list[str]:
     return list(seen)
 
 
+def with_citation(sentence: str, key: str) -> str:
+    """The sentence with [@key] before its final punctuation, or inside the citation it already ends with."""
+    if key in cited_keys(sentence):
+        return sentence
+    m = re.search(r"\[([^\[\]]*@[^\[\]]*)\](?=[.!?…]*\s*$)", sentence)
+    if m:
+        return f"{sentence[: m.end() - 1]}; @{key}]{sentence[m.end():]}"
+    end = re.search(r"[.!?…:;]*\s*$", sentence).start()
+    return f"{sentence[:end]} [@{key}]{sentence[end:]}"
+
+
 def _name_parts(name: str) -> dict:
     name = re.sub(r"\s+", " ", (name or "").strip())
     if "," in name:

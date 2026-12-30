@@ -57,7 +57,7 @@ def test_setup_then_full_section_cycle(client, fake, assisted, monkeypatch):
     proj = store.load(slug)
     intro = proj.sections[1]
     page = client.get(f"/p/{slug}/s/{intro.id}")
-    assert page.status_code == 200 and "Citações abertas" in page.text
+    assert page.status_code == 200 and "Fontes para as suas frases" in page.text
 
     assert "salvo" in client.post(f"/p/{slug}/s/{intro.id}/save",
                                   data={"text": "Hidroides são cnidários coloniais comuns."}).text

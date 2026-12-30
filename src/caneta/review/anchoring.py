@@ -27,17 +27,21 @@ QUOTED = re.compile(r"[“\"«‘]([^“”\"«»‘’]+)[”\"»’]")
 MAX_QUOTED_WORDS = 5
 
 
-def ask_only(finding: dict, *known: str) -> dict:
-    """Drop what would be the AI writing for the author: the ready correction, and any longer passage between
-    quotes that is neither in the section nor in the other `known` texts (a suggested sentence, or a quote of a
-    source that the source does not have)."""
+def cut_quotes(text: str, *known: str) -> str:
+    """Cut the longer passages between quotes that none of the `known` texts has: a sentence suggested to the
+    author, or words a source never said."""
     base = [norm(k).lower() for k in known]
 
     def check(m: re.Match) -> str:
         quote = norm(m.group(1)).lower().strip(" .,;:")
         return m.group(0) if len(quote.split()) <= MAX_QUOTED_WORDS or any(quote in k for k in base) else "[…]"
 
-    clean = {k: QUOTED.sub(check, finding[k]) if isinstance(finding.get(k), str) else finding.get(k)
+    return QUOTED.sub(check, text)
+
+
+def ask_only(finding: dict, *known: str) -> dict:
+    """A finding without what would be the AI writing for the author: the ready correction and suggested sentences."""
+    clean = {k: cut_quotes(finding[k], *known) if isinstance(finding.get(k), str) else finding.get(k)
              for k in ("descricao", "pergunta")}
     return {**finding, **clean, "acao_sugerida": None, "edit": None}
 

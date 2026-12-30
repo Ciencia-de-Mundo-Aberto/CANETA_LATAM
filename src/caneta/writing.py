@@ -1,6 +1,10 @@
-"""AI writing actions. Each one returns a PROPOSAL (never writes the section): the author sees a diff
-and accepts or discards it. Every proposal goes through the grounding rules first:
-invented citation keys are removed, dropped citations are reported, numbers are checked."""
+"""What the AI does with a section besides reviewing it.
+
+- suggest_sources and compare_table show the author what the sources say, with passages the program found in
+  them. They write nothing.
+- The other actions exist only in assisted mode and return a PROPOSAL (never write the section): the author sees
+  a diff and accepts or discards it. Every proposal goes through the grounding rules first: invented citation
+  keys are removed, dropped citations are reported, numbers are checked."""
 
 from __future__ import annotations
 
@@ -9,15 +13,24 @@ import html
 import re
 from dataclasses import dataclass, field
 
-from . import grounding, prompts, references, semantic
+from . import evidence, grounding, prompts, references, semantic
+from .i18n import tr
 from .llm.base import NoLLM, NullProvider, Provider
-from .project import Project
-from .review.anchoring import clean_edit
+from .project import Project, now, read_json, write_json
+from .review.anchoring import clean_edit, cut_quotes
 
 POLISH_SCHEMA = {"texto": "a seção revisada, em Markdown, sem o título", "notas": "o que mudou, em poucas linhas"}
 ENRICH_SCHEMA = {"texto": "a seção inteira com as citações, em Markdown, sem o título",
                  "notas": "onde e por que citou cada referência"}
 COMPARE_SCHEMA = {"paragrafo": "parágrafo de comparação com citações [@chave]", "notas": "observações"}
+SOURCES_SCHEMA = {"sugestoes": [{"frase": "frase copiada LITERALMENTE da seção", "chave": "chave da referência",
+                                  "trecho": "trecho copiado LITERALMENTE da base dessa referência",
+                                  "relacao": "apoia | contraria | contexto",
+                                  "porque": "por que o trecho interessa a essa frase, em uma frase"}]}
+TABLE_SCHEMA = {"linhas": [{"assunto": "o que está sendo comparado, em poucas palavras",
+                            "meu_trecho": "trecho copiado LITERALMENTE da seção do autor, com o resultado",
+                            "chave": "chave do trabalho", "trecho_fonte": "trecho copiado LITERALMENTE do trabalho",
+                            "pergunta": "o que o autor precisa conferir para a comparação valer"}]}
 EDIT_SCHEMA = {"edits": [{"find": "trecho exato", "replace": "texto novo", "justificativa": "por quê"}],
                "notas": "observações"}
 
@@ -137,6 +150,124 @@ def enrich_intro(project: Project, section_id: str, provider: Provider, keys: li
         warnings.append("Citou referências fora da seleção: " + ", ".join("@" + k for k in outside))
     return Proposal("enrich", section_id, text, proposed, str(data.get("notas") or ""), warnings,
                     provider=provider.name, model=provider.model)
+
+
+# ------------------------------------------------------------------ sources and comparison: the author writes
+def _board_file(project: Project, section_id: str, name: str):
+    return project.path / "reviews" / section_id / f"{name}.json"
+
+
+def board(project: Project, section_id: str, name: str) -> dict | None:
+    """The last result of suggest_sources ("fontes") or compare_table ("comparacao") for a section."""
+    data = read_json(_board_file(project, project.section(section_id).id, name))
+    return data if isinstance(data, dict) else None
+
+
+def _save_board(project: Project, section_id: str, name: str, provider: Provider, **data) -> dict:
+    data = {"created_at": now(), "provider": provider.name, "model": provider.model, **data}
+    write_json(_board_file(project, section_id, name), data)
+    return data
+
+
+def suggest_sources(project: Project, section_id: str, provider: Provider, keys: list[str], on_log=None) -> dict:
+    """Passages of the selected references that support or contradict sentences of the section. Nothing is
+    written in the section, and only passages found in the source are kept (see evidence)."""
+    from . import discovery
+
+    _require_llm(provider)
+    text = project.read_section(section_id)
+    if not text.strip():
+        raise WritingError(tr("section_empty"))
+    keys = [k for k in keys if k in {r["id"] for r in project.references()}]
+    if not keys:
+        raise WritingError(tr("pick_reference"))
+    try:
+        discovery.complete_references(project, keys, fulltext=True, log=on_log)
+    except Exception as exc:  # noqa: BLE001 - offline or a source down: go on with what there is
+        if on_log:
+            on_log(tr("complete_failed", error=exc))
+    refs = {r["id"]: r for r in project.references() if r["id"] in keys}
+    read = {k: b for k, r in refs.items() if (b := evidence.basis(project, r, text))}
+    no_basis = [k for k in keys if k not in read]
+    if not read:
+        raise WritingError(tr("sources_no_basis"))
+    block = "\n".join(f"- {k}: {references.label(refs[k])}\n  {b}" for k, b in read.items())
+    prompt = prompts.render("suggest_sources", out_lang=prompts.out_lang(project.lang), references=block,
+                            section_text=text)
+    data = _run(project, provider, "suggest_sources", section_id, prompt, SOURCES_SCHEMA, on_log)
+    items, dropped = [], 0
+    for s in _dicts(data.get("sugestoes")):
+        key = str(s.get("chave") or "").strip(" @[]")
+        sentence = evidence.sentence_of(s.get("frase"), text)
+        passage = evidence.in_source(project, refs[key], s.get("trecho")) if key in read else None
+        if not sentence or not passage:
+            dropped += 1
+        elif not any(i["sentence"] == sentence and i["key"] == key for i in items):
+            relation = s.get("relacao") if s.get("relacao") in ("apoia", "contraria") else "contexto"
+            items.append({"sentence": sentence, "key": key, "passage": passage, "relation": relation,
+                          "why": cut_quotes(str(s.get("porque") or ""), text, passage["text"])})
+    items.sort(key=lambda i: text.find(i["sentence"]))
+    return _save_board(project, section_id, "fontes", provider, items=items, dropped=dropped, no_basis=no_basis)
+
+
+def cite(project: Project, section_id: str, sentence: str, key: str) -> None:
+    """The author chose to cite a source in a sentence: add [@key] to it."""
+    with project.lock:
+        text = project.read_section(section_id)
+        if key not in {r["id"] for r in project.references()}:
+            raise WritingError(tr("pick_reference"))
+        if text.count(sentence) != 1:
+            raise WritingError(tr("sentence_changed"))
+        cited = references.with_citation(sentence, key)
+        project.write_section(section_id, text.replace(sentence, cited, 1), f"citou {key}")
+        data = board(project, section_id, "fontes")
+        for item in (data or {}).get("items", []):
+            if item["sentence"] == sentence:
+                item["sentence"] = cited
+        if data:
+            write_json(_board_file(project, section_id, "fontes"), data)
+
+
+def compare_table(project: Project, section_id: str, provider: Provider, keys: list[str], on_log=None) -> dict:
+    """The author's results beside those of the selected works, passage by passage. No text is proposed; both
+    passages of a row must exist where the model says they are."""
+    _require_llm(provider)
+    sec = project.section(section_id)
+    text = project.read_section(section_id)
+    if not text.strip():
+        raise WritingError(tr("section_empty"))
+    excerpts = fulltext_excerpts(project, keys, text)
+    if not excerpts:
+        raise WritingError(tr("compare_no_fulltext"))
+    block = "\n\n".join(f"### {k}\n{v}" for k, v in excerpts.items())
+    prompt = prompts.render("compare_table", out_lang=prompts.out_lang(project.lang), section_title=sec.title,
+                            section_text=text, excerpts=block)
+    data = _run(project, provider, "compare_table", section_id, prompt, TABLE_SCHEMA, on_log)
+    refs = {r["id"]: r for r in project.references()}
+    rows, dropped = [], 0
+    for r in _dicts(data.get("linhas")):
+        key = str(r.get("chave") or "").strip(" @[]")
+        mine = evidence.locate(r.get("meu_trecho"), text, min_chars=8, min_words=2)
+        passage = evidence.in_source(project, refs[key], r.get("trecho_fonte")) if key in excerpts else None
+        if not mine or not passage:
+            dropped += 1
+            continue
+        rows.append({"subject": str(r.get("assunto") or ""), "mine": " ".join(mine.split()), "key": key,
+                     "passage": passage, "question": cut_quotes(str(r.get("pergunta") or ""), text, passage["text"])})
+    return _save_board(project, section_id, "comparacao", provider, rows=rows, dropped=dropped)
+
+
+def _dicts(value) -> list[dict]:
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def mark_numbers(text: str) -> str:
+    """HTML of a passage with its numbers in bold."""
+    out, last = [], 0
+    for m in grounding.NUMBER.finditer(text):
+        out += [html.escape(text[last: m.start()]), f"<strong>{html.escape(m.group(0))}</strong>"]
+        last = m.end()
+    return "".join(out) + html.escape(text[last:])
 
 
 def fulltext_excerpts(project: Project, keys: list[str], section_text: str, per_work: int = 2500) -> dict[str, str]:

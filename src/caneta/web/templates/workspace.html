@@ -83,6 +83,40 @@
       <button>{{ t('run_review') }}</button>
     </form>
 
+    {% if enrich %}
+    <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/sources" hx-target="#job" hx-include="#editor">
+      <h4>📚 {{ t('tool_sources') }}</h4>
+      <p class="small">{{ t('tool_sources_desc') }}</p>
+      {% if refs %}
+        <div class="checklist">
+        {% for r in refs %}<label class="small"><input type="checkbox" name="keys" value="{{ r.id }}" checked> {{ ref_label(r)[:110] }}</label>{% endfor %}
+        </div>
+        <button>{{ t('run_sources') }}</button>
+        {% if cfg.assisted %}<button type="button" class="ghost" title="{{ t('tool_enrich_desc') }}" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/enrich">✍️ {{ t('run_enrich') }}</button>{% endif %}
+      {% endif %}
+      {% if has_sources %}<a class="small" href="/p/{{ proj.slug }}/s/{{ sec.id }}/sources">{{ t('last_result') }}</a>{% endif %}
+      <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('find_more_refs') }}</a>
+    </form>
+    {% endif %}
+
+    {% if compare %}
+    <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/comparison" hx-target="#job" hx-include="#editor">
+      <h4>⚖️ {{ t('tool_table') }}</h4>
+      <p class="small">{{ t('tool_table_desc') }}</p>
+      {% if fulltext_keys %}
+        <div class="checklist">
+        {% for r in refs if r.id in fulltext_keys %}<label class="small"><input type="checkbox" name="keys" value="{{ r.id }}" checked> {{ ref_label(r)[:110] }}</label>{% endfor %}
+        </div>
+        <button>{{ t('run_table') }}</button>
+        {% if cfg.assisted %}<button type="button" class="ghost" title="{{ t('tool_compare_desc') }}" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/compare">✍️ {{ t('run_compare') }}</button>{% endif %}
+      {% else %}
+        <p class="small muted">{{ t('no_fulltext_yet') }}</p>
+      {% endif %}
+      {% if has_comparison %}<a class="small" href="/p/{{ proj.slug }}/s/{{ sec.id }}/comparison">{{ t('last_result') }}</a>{% endif %}
+      <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('get_fulltext') }}</a>
+    </form>
+    {% endif %}
+
     {% if cfg.assisted %}
     <p class="small muted">✍️ {{ t('assisted_tools') }}</p>
     <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/polish" hx-target="#job" hx-include="#editor">
@@ -99,36 +133,6 @@
       <input type="hidden" name="selection">
       <button>{{ t('run_edit') }}</button>
     </form>
-
-    {% if enrich %}
-    <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/enrich" hx-target="#job" hx-include="#editor">
-      <h4>📚 {{ t('tool_enrich') }}</h4>
-      <p class="small">{{ t('tool_enrich_desc') }}</p>
-      {% if refs %}
-        <div class="checklist">
-        {% for r in refs %}<label class="small"><input type="checkbox" name="keys" value="{{ r.id }}" {{ 'checked' if r.id not in cited }}> {{ ref_label(r)[:110] }}</label>{% endfor %}
-        </div>
-        <button>{{ t('run_enrich') }}</button>
-      {% endif %}
-      <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('find_more_refs') }}</a>
-    </form>
-    {% endif %}
-
-    {% if compare %}
-    <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/compare" hx-target="#job" hx-include="#editor">
-      <h4>⚖️ {{ t('tool_compare') }}</h4>
-      <p class="small">{{ t('tool_compare_desc') }}</p>
-      {% if fulltext_keys %}
-        <div class="checklist">
-        {% for r in refs if r.id in fulltext_keys %}<label class="small"><input type="checkbox" name="keys" value="{{ r.id }}" checked> {{ ref_label(r)[:110] }}</label>{% endfor %}
-        </div>
-        <button>{{ t('run_compare') }}</button>
-      {% else %}
-        <p class="small muted">{{ t('no_fulltext_yet') }}</p>
-      {% endif %}
-      <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('get_fulltext') }}</a>
-    </form>
-    {% endif %}
     {% elif cfg.provider != 'none' %}
     <p class="small muted">{{ t('assisted_hint') }} <a href="/setup#assistido">{{ t('nav_settings') }}</a></p>
     {% endif %}

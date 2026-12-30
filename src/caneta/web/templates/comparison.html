@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ t('table_title') }} · {{ sec.title }}{% endblock %}
+{% block body %}
+<p><a href="/p/{{ proj.slug }}/s/{{ sec.id }}">← {{ sec.title }}</a></p>
+<h1>{{ t('table_title') }}</h1>
+<p>{{ t('table_intro') }}</p>
+<p class="muted small">{{ board.provider }} {{ board.model }} · {{ board.created_at[:16].replace('T',' ') }}</p>
+{% if board.dropped %}<div class="notice">{{ t('passages_dropped', n=board.dropped) }}</div>{% endif %}
+{% if not board.rows %}<div class="notice">{{ t('table_none') }}</div>{% endif %}
+<div class="groups">
+{% for r in board.rows %}
+  <article class="group">
+    {% if r.subject %}<h2 class="mine">{{ r.subject }}</h2>{% endif %}
+    {% if r.mine not in text | replace('\n', ' ') %}<div class="notice warn">{{ t('sentence_changed') }}</div>{% endif %}
+    <div class="cols two">
+      <div><strong>{{ t('your_text') }}</strong><blockquote>“{{ mark_numbers(r.mine) | safe }}”</blockquote></div>
+      <div><strong>{{ labels.get(r.key, r.key) }}</strong> <code>[@{{ r.key }}]</code>
+        <blockquote>“{{ mark_numbers(r.passage.text) | safe }}” <small class="muted">{{ t('found_in_' ~ r.passage.kind) }}</small></blockquote></div>
+    </div>
+    {% if r.question %}<p class="ask"><strong>{{ t('question') }}:</strong> {{ r.question }}</p>{% endif %}
+  </article>
+{% endfor %}
+</div>
+{% endblock %}

@@ -111,6 +111,10 @@ article.group:not(.gs-aberto) { opacity: .65; }
 article.group header { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 article.group blockquote { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(242,193,78,.08); font-style: italic; }
 article.group .ask { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--brand-2); background: rgba(31,95,91,.08); }
+article.group h2.mine { font-size: 1.05rem; margin: 2px 0 8px; overflow-wrap: anywhere; }
+article.group blockquote, article.group code { overflow-wrap: anywhere; }
+.evidence { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; } .evidence p { margin: 4px 0; }
+.badge.rel-apoia { background: rgba(46,125,79,.18); color: var(--ok); } .badge.rel-contraria { background: rgba(179,38,30,.15); color: var(--err); }
 del { background: rgba(179,38,30,.15); text-decoration: line-through; } ins { background: rgba(46,125,79,.18); text-decoration: none; }
 .diff-view { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; max-height: 70vh; overflow: auto; }
 .job { background: var(--surface); border: 1px dashed var(--brand-2); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
