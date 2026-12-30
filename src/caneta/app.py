@@ -474,7 +474,8 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.post("/p/{slug}/references/delete")
     def references_delete(slug: str, key: str = Form(...)):
         proj = store.load(slug)
-        proj.save_references([r for r in proj.references() if r["id"] != key])
+        with proj.lock:
+            proj.save_references([r for r in proj.references() if r["id"] != key])
         return to(f"/p/{slug}/references")
 
     @app.post("/p/{slug}/material")

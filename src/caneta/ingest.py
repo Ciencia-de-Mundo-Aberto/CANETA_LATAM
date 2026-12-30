@@ -145,8 +145,9 @@ def add_material(project: Project, files: list[Path], convert: bool = True) -> d
                 try:
                     items = references.import_bibtex(p) if p.suffix.lower() == ".bib" else \
                         references.import_ris_or_json(p)
-                    refs, keys = references.add(project.references(), items)
-                    project.save_references(refs)
+                    with project.lock:
+                        refs, keys = references.add(project.references(), items)
+                        project.save_references(refs)
                     refs_added += keys
                 except Exception as exc:  # noqa: BLE001 - a bad .bib must not block the upload
                     entry["error"] = f"referências não importadas: {exc}"

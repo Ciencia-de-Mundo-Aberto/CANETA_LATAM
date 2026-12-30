@@ -220,7 +220,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
             "model": provider.model, "verdicts": verdicts, "errors": errors, "groups": groups,
             "text_sha": _sha(text)}
     _save_round(project, section_id, number, data)
-    project.set_state(section_id, "revising")
+    if Project(project.path).section(section_id).state == "in_review":  # the author may have approved it meanwhile
+        project.set_state(section_id, "revising")
     project.log("review_round", section=section_id, round=number, groups=len(groups), errors=list(errors))
     return data
 

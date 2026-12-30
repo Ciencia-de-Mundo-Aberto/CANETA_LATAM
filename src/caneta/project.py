@@ -18,6 +18,9 @@ import os
 import re
 import secrets
 import tempfile
+import threading
+from contextlib import contextmanager
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +31,9 @@ from . import config
 from .sections import IMRAD, KINDS, STATES, StateError, guess_kind, slugify
 
 PROJECT_FILE = "project.yaml"
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+_MISSING = object()
 
 
 class ProjectError(Exception):
@@ -49,6 +55,12 @@ def atomic_write(path: Path, text: str) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def _lock_for(path: Path) -> threading.RLock:
+    """One lock per project folder: pages and background tasks hold different Project objects."""
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(str(Path(path).resolve()), threading.RLock())
 
 
 def write_json(path: Path, data) -> None:
@@ -81,10 +93,28 @@ class Section:
 class Project:
     def __init__(self, path: Path):
         self.path = Path(path)
+        self.lock = _lock_for(self.path)
+        with self.lock:
+            self.data = self._read()
+        self._saved = deepcopy(self.data)  # what the file held when this object last read or wrote it
+
+    def _read(self) -> dict:
         data = yaml.safe_load((self.path / PROJECT_FILE).read_text(encoding="utf-8")) or {}
         if not isinstance(data, dict) or "title" not in data:
             raise ProjectError(f"invalid {PROJECT_FILE} in {self.path}")
-        self.data = data
+        return data
+
+    def _sync(self) -> None:
+        """Take what others saved since this object was loaded, keeping the fields changed here."""
+        mine = {k: self.data.get(k, _MISSING) for k in {*self.data, *self._saved}
+                if self.data.get(k, _MISSING) != self._saved.get(k, _MISSING)}
+        self._saved = self._read()
+        self.data = deepcopy(self._saved)
+        for k, v in mine.items():
+            if v is _MISSING:
+                self.data.pop(k, None)
+            else:
+                self.data[k] = v
 
     # ------------------------------------------------------------------ basics
     @property
@@ -108,8 +138,13 @@ class Project:
         return self.data.get("journal")
 
     def save(self) -> None:
-        self.data["updated_at"] = now()
-        atomic_write(self.path / PROJECT_FILE, yaml.safe_dump(self.data, sort_keys=False, allow_unicode=True))
+        """Write only what changed here: a review takes minutes, and meanwhile the author may fill in
+        authors, choose a journal or edit the section list from another page."""
+        with self.lock:
+            self._sync()
+            self.data["updated_at"] = now()
+            atomic_write(self.path / PROJECT_FILE, yaml.safe_dump(self.data, sort_keys=False, allow_unicode=True))
+            self._saved = deepcopy(self.data)
 
     def log(self, event: str, **fields) -> None:
         line = json.dumps({"at": now(), "event": event, **fields}, ensure_ascii=False)
@@ -146,9 +181,15 @@ class Project:
                 return s
         raise ProjectError(f"section not found: {section_id}")
 
-    def _set_sections(self, sections: list[Section]) -> None:
-        self.data["sections"] = [s.as_dict() for s in sections]
-        self.save()
+    @contextmanager
+    def _edit_sections(self):
+        """Change the current section list (re-read first), then save it."""
+        with self.lock:
+            self._sync()
+            sections = self.sections
+            yield sections
+            self.data["sections"] = [s.as_dict() for s in sections]
+            self.save()
 
     def read_section(self, section_id: str) -> str:
         sec = self.section(section_id)
@@ -196,54 +237,48 @@ class Project:
     def set_state(self, section_id: str, state: str) -> None:
         if state not in STATES:
             raise ProjectError(f"invalid state: {state}")
-        sections = self.sections
-        for s in sections:
-            if s.id == section_id:
-                old, s.state = s.state, state
-        self._set_sections(sections)
+        with self._edit_sections() as sections:
+            sec = next((s for s in sections if s.id == section_id), None)
+            if sec is None:
+                raise ProjectError(f"section not found: {section_id}")
+            old, sec.state = sec.state, state
         self.log("section_state", section=section_id, state=state, previous=old)
 
     def add_section(self, title: str, kind: str | None = None, text: str = "", position: int | None = None,
                     label: str = "") -> Section:
         title = title.strip() or "Nova seção"
         kind = kind if kind in KINDS else guess_kind(title)
-        sections = self.sections
         sid = f"s{secrets.token_hex(3)}"
         file = f"sections/{sid}-{slugify(title)}.md"
         sec = Section(id=sid, title=title, kind=kind, state="draft", file=file, label=label)
         atomic_write(self.path / file, text)
-        if position is None or position >= len(sections):
-            sections.append(sec)
-        else:
-            sections.insert(max(0, position), sec)
-        self._set_sections(sections)
+        with self._edit_sections() as sections:
+            sections.insert(len(sections) if position is None else max(0, position), sec)
         self.log("section_added", section=sid, title=title, kind=kind)
         return sec
 
     def update_section_meta(self, section_id: str, title: str | None = None, kind: str | None = None) -> None:
-        sections = self.sections
-        for s in sections:
-            if s.id == section_id:
-                if title and title.strip():
-                    s.title = title.strip()
-                if kind in KINDS:
-                    s.kind = kind
-        self._set_sections(sections)
+        with self._edit_sections() as sections:
+            for s in sections:
+                if s.id == section_id:
+                    if title and title.strip():
+                        s.title = title.strip()
+                    if kind in KINDS:
+                        s.kind = kind
 
     def move_section(self, section_id: str, delta: int) -> None:
-        sections = self.sections
-        idx = next(i for i, s in enumerate(sections) if s.id == section_id)
-        new = max(0, min(len(sections) - 1, idx + delta))
-        sections.insert(new, sections.pop(idx))
-        self._set_sections(sections)
+        with self._edit_sections() as sections:
+            idx = next(i for i, s in enumerate(sections) if s.id == section_id)
+            new = max(0, min(len(sections) - 1, idx + delta))
+            sections.insert(new, sections.pop(idx))
 
     def delete_section(self, section_id: str) -> None:
         """The text is kept in history/<id>/ (nothing is ever lost)."""
         self.snapshot(section_id, "excluida")
-        sections = [s for s in self.sections if s.id != section_id]
         sec = self.section(section_id)
         (self.path / sec.file).unlink(missing_ok=True)
-        self._set_sections(sections)
+        with self._edit_sections() as sections:
+            sections[:] = [s for s in sections if s.id != section_id]
         self.log("section_deleted", section=section_id, title=sec.title)
 
     def next_open_section(self) -> Section | None:
@@ -260,6 +295,16 @@ class Project:
 
     def save_references(self, refs: list[dict]) -> None:
         write_json(self.references_file, refs)
+
+    def update_references(self, changes: dict[str, dict]) -> None:
+        """Apply {key: {field: value}} to the current references. For slow work (downloads): references the
+        author added or removed in the meantime stay as they are. "caneta" is merged, not replaced."""
+        with self.lock:
+            refs = self.references()
+            for ref in refs:
+                for name, value in changes.get(ref["id"], {}).items():
+                    ref[name] = {**(ref.get(name) or {}), **value} if name == "caneta" else value
+            self.save_references(refs)
 
 
 # ---------------------------------------------------------------------- store

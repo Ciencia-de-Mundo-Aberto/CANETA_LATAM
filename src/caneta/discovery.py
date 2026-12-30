@@ -64,16 +64,17 @@ def rerank(project: Project, papers: list[dict]) -> list[dict]:
 
 def add_papers(project: Project, papers: list[dict]) -> list[str]:
     """Selected search results → CSL-JSON references (bibliographic data comes from the MCP, never the LLM)."""
-    refs = project.references()
-    existing = {r["id"] for r in refs}
-    items = []
-    for p in papers:
-        p = {**p, "okf_path": _portable(project, p["okf_path"]) if p.get("okf_path") else None}
-        item = references.csl_from_paper(p, existing)
-        existing.add(item["id"])
-        items.append(item)
-    refs, keys = references.add(refs, items)
-    project.save_references(refs)
+    with project.lock:
+        refs = project.references()
+        existing = {r["id"] for r in refs}
+        items = []
+        for p in papers:
+            p = {**p, "okf_path": _portable(project, p["okf_path"]) if p.get("okf_path") else None}
+            item = references.csl_from_paper(p, existing)
+            existing.add(item["id"])
+            items.append(item)
+        refs, keys = references.add(refs, items)
+        project.save_references(refs)
     project.log("references_added", keys=keys, source="mcp")
     return keys
 
@@ -92,15 +93,17 @@ def fetch_fulltext(project: Project, keys: list[str], ocr: bool = False, diamond
         result = _run(server.fetch_full_papers([ref for _, ref in wanted], bundle="okf", ocr=ocr,
                                                diamond_only=diamond_only))
     by_ref = {p["ref"]: p for p in result.get("papers", [])}
+    changes: dict[str, dict] = {}
     for key, ref in wanted:
         info = by_ref.get(ref) or {}
-        meta = by_key[key].setdefault("caneta", {})
+        meta: dict = {}
         if info.get("path"):
             meta["okf_path"] = _portable(project, info["path"])
         if info.get("fulltext"):
             meta["fulltext"] = info["fulltext"]
         meta["fetch_status"] = info.get("status")
-    project.save_references(refs)
+        changes[key] = {"caneta": meta}
+    project.update_references(changes)
     project.log("mcp_fulltext", keys=keys, with_fulltext=result.get("with_fulltext"))
     return result
 
@@ -238,27 +241,27 @@ def complete_references(project: Project, keys: list[str] | None = None, fulltex
     stats = {"abstract": 0, "page": 0, "fulltext": 0, "missing": []}
     if not todo:
         return stats
+    found: dict[str, dict] = {}
     say(f"Completando {len(todo)} referência(s) sem resumo em fontes abertas…")
     with httpx.Client(timeout=30, follow_redirects=True, headers=HEADERS) as client:
         for r in todo:
-            meta = r.setdefault("caneta", {})
             doi = r.get("DOI")
             if doi:
                 text, source = abstract_for_doi(client, doi)
                 if text:
-                    r["abstract"], meta["abstract_source"] = text, source
+                    found[r["id"]] = {"abstract": text, "caneta": {"abstract_source": source}}
                     stats["abstract"] += 1
                     say(f"  {r['id']}: resumo ({source})")
                     continue
             elif ref_url(r):
                 text = page_text(client, ref_url(r))
                 if text:
-                    meta["page_text"] = text
+                    found[r["id"]] = {"caneta": {"page_text": text}}
                     stats["page"] += 1
                     say(f"  {r['id']}: conteúdo da página")
                     continue
             stats["missing"].append(r["id"])
-    project.save_references(refs)
+    project.update_references(found)
     if fulltext:
         with_doi = [k for k in stats["missing"] if next(r for r in refs if r["id"] == k).get("DOI")]
         if with_doi:
@@ -267,7 +270,7 @@ def complete_references(project: Project, keys: list[str] | None = None, fulltex
                 fetch_fulltext(project, with_doi, diamond_only=False)
             except Exception as exc:  # noqa: BLE001
                 say(f"  texto completo indisponível: {exc}")
-            got = [k for k in with_doi if read_fulltext(project, next(r for r in project.references() if r["id"] == k))]
+            got = [k for k in with_doi if read_fulltext(project, next((r for r in project.references() if r["id"] == k), {}))]
             stats["fulltext"] = len(got)
             stats["missing"] = [k for k in stats["missing"] if k not in got]
     for k in stats["missing"]:
