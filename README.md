@@ -86,6 +86,7 @@ uv tool uninstall caneta
   - Também exporta Markdown, PDF (se houver TeX instalado), BibTeX e CSL-JSON.
   - Os estilos APA, ABNT e Vancouver são aplicados automaticamente.
 - **Autores e afiliações.** Nomes, afiliações, e-mail de correspondência e ORCID, recolhidos do LaTeX original ou do ORCID, entram no Word, no PDF e no LaTeX. Para revistas **duplo-cego**, o manuscrito sai anônimo, a CANETA gera uma folha de rosto separada e avisa onde o texto ainda identifica os autores.
+- **Conferência sem IA.** O programa compara cada seção com o resto do manuscrito e avisa: citação que não está na lista de referências (também quando as duas foram digitadas no Word) e referência nunca citada; número do resumo que não aparece no corpo; soma de tabela que não fecha; tabela ou figura que não existe; palavra ou parágrafo repetido; frase cortada; sigla sem explicação; versão que muda ao longo do texto. Ele não corrige nada e não julga o argumento.
 - **Preparação para submeter.** Uma lista do que falta, contada ou conferida pelo programa, sem IA: limites do resumo e do texto, idiomas, palavras-chave, citações e referências incompletas, anonimato, financiamento e conflito de interesses. Você cola as normas da revista e a CANETA lê os limites. A **declaração de uso de IA** é montada a partir do registro do projeto, e você edita.
 - **Checkpoint.** Salve e retome o projeto inteiro num único arquivo `.caneta`, em qualquer computador.
 - **Transparência.** Cada chamada de IA (provedor, modelo e hash do texto enviado) fica registrada no projeto.
@@ -103,6 +104,10 @@ A própria CANETA busca as fontes e as coloca no texto enviado ao modelo. Por is
 
 **Privacidade:** com provedores na nuvem e o LanguageTool público, o texto da seção sai da sua máquina. Para trabalhos sensíveis, use o Ollama ou o modo sem IA. A chave gratuita da NVIDIA é só para teste: os [termos](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) proíbem enviar informação confidencial, e um artigo não publicado costuma ser.
 
+### O artigo sobre a CANETA
+
+*CANETA: uma alternativa aberta e soberana para a escrita científica latino-americana diante do LeapSpace*, de Lucas Gouveia Omena Lopes e Luana Marina de Castro Mendonça. **Preprint em revisão**, em português, com resumo em inglês: [PDF](docs/artigo/artigo.pdf) · [texto editável](docs/artigo/artigo.md) · [o que mudou](docs/artigo/mudancas.md).
+
 ### Estrutura do repositório
 
 ```
@@ -113,6 +118,7 @@ packaging/               instalador gráfico do Windows (.exe) e lançadores .ba
 scripts/                 geração do release, da lista de revistas e da página web
 web/                     página web da indicação de revistas (estática, sem servidor)
 tests/                   testes (pytest)
+docs/artigo/             o artigo sobre a CANETA
 ```
 
 O [`latam-oa-mcp`](packages/latam-oa-mcp) também funciona sozinho, como servidor MCP para Claude Code, Codex ou outro agente.
@@ -167,6 +173,8 @@ CANETA es un asistente **abierto** de escritura científica, **sección por secc
 - **macOS y Linux:** `curl -LsSf https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.sh | sh`.
 - Luego ejecuta `caneta`.
 
+**El artículo sobre CANETA** (preprint en revisión, en portugués, con resumen en inglés): [PDF](docs/artigo/artigo.pdf).
+
 ## English
 
 CANETA is an **open** scientific writing assistant that works **one section at a time**, focused on Latin American **Diamond Open Access** journals.
@@ -181,3 +189,5 @@ CANETA is an **open** scientific writing assistant that works **one section at a
 - **Windows:** download `CANETA-Instalador-Windows.exe` from [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest) (see the [Code signing policy](CODE_SIGNING.md) for verification, privacy and uninstalling), or run `irm https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.ps1 | iex`.
 - **macOS and Linux:** `curl -LsSf https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.sh | sh`.
 - Then run `caneta`.
+
+**The paper on CANETA** (preprint under revision, in Portuguese, with an English abstract): [PDF](docs/artigo/artigo.pdf).
