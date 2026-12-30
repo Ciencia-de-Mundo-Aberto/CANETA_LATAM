@@ -78,8 +78,7 @@ def _ground(project: Project, original: str, proposed: str) -> tuple[str, list[s
     proposed, removed = grounding.strip_unknown_keys(proposed, {r["id"] for r in refs})
     warnings = []
     if removed or loose:
-        warnings.append("Citações inventadas removidas (não estão nas referências): "
-                        + ", ".join(["@" + k for k in removed] + loose))
+        warnings.append(tr("citations_removed", cites=", ".join(["@" + k for k in removed] + loose)))
     if marked:
         warnings.append(tr("citations_marked", cites="; ".join(marked)))
     lost = grounding.citations_preserved(original, proposed)

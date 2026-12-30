@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from caneta import config
+from caneta import config, grounding
 from caneta import project as store
 from caneta.app import create_app
 from caneta.llm.base import NullProvider
@@ -138,3 +138,16 @@ def test_each_reason_keeps_its_own_question(project, fake):
     assert "2 revisores no mesmo trecho" in html
     assert html.index("sustenta só parte") < html.index("De onde vem a metade?") < html.index("Falta o período.") \
         < html.index("Em quantos meses?")
+
+
+@pytest.mark.parametrize("lang, words", [("es", ["Cita escrita como texto", "no está en las referencias", "no encontrado(s)"]),
+                                         ("en", ["Citation typed as text", "is not in the project's references", "not found"])])
+def test_what_the_program_finds_is_in_the_language_of_the_screen(lang, words):
+    cfg = config.load()
+    cfg.lang = lang
+    config.save(cfg)
+    found = grounding.check_section("Segundo Souza et al. (2019), a taxa foi de 45,3% [@nada2020].", "intro", set(), "")
+    found += grounding.check_numbers_against_fulltext("A taxa foi de 45,3% [@a].", {"a": "Nada aqui."})
+    said = " ".join(f["descricao"] + " " + f["acao_sugerida"] for f in found)
+    assert all(w in said for w in words), said
+    assert not any(w in said for w in ("Citação", "não ", "Confira")), said
