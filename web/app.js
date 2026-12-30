@@ -87,7 +87,7 @@ function show(index, move) {
   const { level, results } = index.suggest($("text").value, MORE, (j) =>
     (!regions || regions.includes(j.region)) && (!accepts || j.languages.includes(accepts)));
   $("found-title").textContent = t[`found_${level}`];
-  $("found-note").textContent = { weak: t.weak_note, none: t.none_note, short: t.short_note }[level] ?? "";
+  $("found-note").textContent = { good: t.good_note, weak: t.weak_note, none: t.none_note, short: t.short_note }[level] ?? "";
   $("filters").hidden = level === "short";
   $("results").replaceChildren(...results.slice(0, shown).map(card));
   $("more").hidden = results.length <= shown;

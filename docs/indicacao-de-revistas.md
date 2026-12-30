@@ -33,6 +33,30 @@ Cada revista tem uma situação:
 4. A nota é a semelhança entre o texto e o perfil. **O Qualis e as citações não entram na nota.**
 5. Abaixo do corte mínimo, a CANETA diz que não achou revista próxima.
 
+## Quanto acerta
+
+Medida de 30/12/2026, com o DOAJ de 29/11/2026: 300 resumos de artigos já publicados, deixados fora dos perfis,
+contra a lista inteira, sem filtro de região nem de idioma. Acertar é trazer a revista que publicou o artigo. É um
+teste duro, porque outras revistas da área também poderiam servir.
+
+| Forma de comparar | Em 1º | Entre 3 | Entre 5 | Para baixar |
+|---|---|---|---|---|
+| Só a ficha do DOAJ | 3,3% | 5,3% | 7,3% | nada |
+| **Ficha e artigos publicados (a que a CANETA usa)** | **12,3%** | **23,7%** | **31,7%** | nada |
+| A mesma, com um modelo de significado reduzido | 14% a 15% | 24% a 27% | 34% a 36% | 2,5 a 13 MB |
+| A mesma, com o modelo `multilingual-e5-small` | 15,3% | 27,0% | 37,0% | 85 MB |
+
+- **Diferença entre os modelos:** o reduzido leu até 20 artigos por revista; o `multilingual-e5-small`, até 6.
+- **Margem:** o acerto entre as cinco fica entre 26,7% e 37,1% (intervalo de 95%).
+- **Tema:** em 48% dos resumos, a primeira revista era da mesma grande área da que publicou o artigo.
+- **Por que só palavras:** o ganho do modelo reduzido, de 2 a 4 pontos, não se confirma depois de descontar o número de
+  versões testadas. O do `multilingual-e5-small`, de 5 pontos, se confirma, mas 85 MB pesam demais numa página para celular.
+- **Cortes:** com semelhança de 0,20 ou mais, a tela diz "as mais próximas". Isso aconteceu em 183 dos 300 resumos, com 39%
+  de acerto entre as cinco. Abaixo disso, com cerca de 20% de acerto, ela avisa que nenhuma é muito próxima. O corte de
+  0,10, de "não achei revista próxima", não barrou nenhum resumo verdadeiro.
+
+A página diz esses números ao leitor. Quem refizer a medida atualiza `accuracy` em `web/texts.json`.
+
 ## Gerar a lista e medir
 
 Precisa de internet. O segundo comando faz um pedido por revista ao DOAJ, a menos de dois por segundo, e guarda as

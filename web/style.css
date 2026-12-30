@@ -69,6 +69,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   padding: clamp(2rem, 6vw, 3.75rem) 0; }
 .notes p, .notes li { margin-top: .7rem; max-width: 38rem; }
 .notes ul { margin: 0; padding-left: 1.2rem; }
+.notes h3 { margin-top: 1.4rem; font-size: 1.15rem; }
 
 .app { background: var(--yellow); color: #14211f; padding: clamp(2rem, 6vw, 3.5rem) 0; }
 .app p { margin: .8rem 0 1.4rem; max-width: 38rem; font-size: 1.1rem; }

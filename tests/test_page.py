@@ -70,6 +70,7 @@ def test_the_page_loads_nothing_from_other_sites(tmp_path):
         assert len(p.ids) == len(set(p.ids)) and "{n}" not in html.split('id="texts"')[0]
     pt = (site / "index.html").read_text(encoding="utf-8")
     assert "Quer o revisor franco?" in pt and "dados de exemplo" in pt
+    assert "300 resumos" in pt and "32%" in pt, "the page says how often the suggestion is right"
     for name in ("app.js", "suggest.js", "style.css"):
         text = (site / name).read_text(encoding="utf-8")
         assert not re.search(r"https?://[a-z]", text) and "innerHTML" not in text and "localStorage" not in text

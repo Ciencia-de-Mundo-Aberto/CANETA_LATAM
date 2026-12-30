@@ -24,8 +24,8 @@ WEB = ROOT / "web"
 REPO = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 PAGES = {"pt": "index.html", "es": "es/index.html", "en": "en/index.html"}
 NAMES = {"pt": "Português", "es": "Español", "en": "English"}
-USED_BY_SCRIPT = ["loading", "load_error", "submit", "found_good", "found_weak", "found_none", "found_short", "weak_note",
-                  "none_note", "short_note", "why", "free_doaj", "free_journal", "free_unconfirmed", "languages", "weeks",
+USED_BY_SCRIPT = ["loading", "load_error", "submit", "found_good", "found_weak", "found_none", "found_short", "good_note",
+                  "weak_note", "none_note", "short_note", "why", "free_doaj", "free_journal", "free_unconfirmed", "languages", "weeks",
                   "weeks_value", "review", "reviews", "topics", "qualis", "qualis_value", "site", "guidelines",
                   "evidence_doaj", "evidence_journal", "example_text"]
 
