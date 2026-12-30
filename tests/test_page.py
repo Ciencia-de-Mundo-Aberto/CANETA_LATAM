@@ -75,6 +75,12 @@ def test_the_page_loads_nothing_from_other_sites(tmp_path):
         assert not re.search(r"https?://[a-z]", text) and "innerHTML" not in text and "localStorage" not in text
 
 
+def test_the_page_can_say_how_the_journals_review():
+    texts = json.loads((ROOT / "web" / "texts.json").read_text(encoding="utf-8"))["pt"]["reviews"]
+    ways = [r for j in suggest.index().journals for r in j["review"].split(", ") if r]
+    assert sum(r in texts for r in ways) > 0.98 * len(ways)
+
+
 def test_page_texts_match_in_the_three_languages():
     texts = json.loads((ROOT / "web" / "texts.json").read_text(encoding="utf-8"))
     for other in ("es", "en"):

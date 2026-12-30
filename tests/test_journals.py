@@ -95,6 +95,13 @@ def test_a_curated_journal_found_in_doaj_keeps_its_template_and_qualis():
     assert row["status"] == "doaj" and row["qualis"] == "A1" and row["curated"].endswith("Liinc_em_Revista")
 
 
+def test_a_curated_journal_outside_the_region_is_still_checked_in_doaj():
+    # from France and only in English: out of scope for the list, but it is in the curated index
+    text = (FIX / "doaj.csv").read_text(encoding="utf-8").replace("9990-0009", "2589-5486")
+    row = next(j for j in example(text)["journals"] if j["id"] == "2589-5486")
+    assert row["curated"].endswith("Algebraic_Combinatorics") and row["status"] == "doaj" and row["checked"] == "2026-12-30"
+
+
 def test_a_curated_journal_that_starts_to_charge_is_never_suggested():
     text = (FIX / "doaj.csv").read_text(encoding="utf-8").replace("9990-0007", "1808-3536")
     ix = suggest.Index(example(text))
