@@ -475,6 +475,9 @@ def _doaj_article(res: dict) -> dict:
         "issns": [i.upper() for i in j.get("issns") or []],
         "country": j.get("country"),
         "year": b.get("year"),
+        "volume": j.get("volume"),
+        "issue": j.get("number"),
+        "pages": "-".join(dict.fromkeys(str(p).strip() for p in (b.get("start_page"), b.get("end_page")) if p)) or None,
         "doi": doi,
         "keywords": b.get("keywords"),
         "abstract": _clip(b.get("abstract"), 1500),
@@ -753,6 +756,9 @@ def _crossref_item(it: dict) -> dict:
         "journal": (it.get("container-title") or [None])[0],
         "issns": it.get("ISSN") or [],
         "year": parts[0],
+        "volume": it.get("volume"),
+        "issue": it.get("issue"),
+        "pages": it.get("page") or it.get("article-number"),
         "doi": doi,
         "keywords": [],
         "abstract": _clip(abstract, 1500) or None,
@@ -779,7 +785,7 @@ async def _scielo_crossref_chunk(client, sem, query, issns, year_from, year_to, 
         "query.bibliographic": " ".join(_BOOL_RE.sub(" ", query).split()),
         "filter": ",".join(filters),
         "rows": rows,
-        "select": "DOI,title,container-title,ISSN,issued,author,abstract,score",
+        "select": "DOI,title,container-title,ISSN,issued,volume,issue,page,article-number,author,abstract,score",
     }
     if CROSSREF_MAILTO:
         params["mailto"] = CROSSREF_MAILTO
@@ -787,6 +793,10 @@ async def _scielo_crossref_chunk(client, sem, query, issns, year_from, year_to, 
         data = await _get_json(f"{CROSSREF}/works", params, client)
     msg = data.get("message") or {}
     return msg.get("total-results", 0), [_crossref_item(i) for i in msg.get("items") or []]
+
+
+# Where the article is inside the journal; a reference list needs it.
+PLACE = ("volume", "issue", "pages")
 
 
 async def _scielo_ranked(
@@ -870,14 +880,14 @@ async def _scielo_ranked(
             if cur is None:
                 journal = next((by_issn[i] for i in it.get("issns") or [] if i.upper() in by_issn), None)
                 merged[key] = cur = {
-                    **{k: it.get(k) for k in ("title", "authors", "journal", "year", "doi", "abstract", "keywords")},
+                    **{k: it.get(k) for k in ("title", "authors", "journal", "year", *PLACE, "doi", "abstract", "keywords")},
                     "issns": [],
                     "links": list(it.get("fulltext_links") or []),
                     "scielo_collection": journal["collection"] if journal else None,
                     "found_in": [],
                 }
             else:
-                for k in ("abstract", "keywords", "year", "journal", "doi"):
+                for k in ("authors", "abstract", "keywords", "year", *PLACE, "journal", "doi"):
                     if not cur.get(k) and it.get(k):
                         cur[k] = it[k]
                 if len(it["title"]) < len(cur["title"]):
@@ -1242,6 +1252,7 @@ def _merge_results(pools: list[tuple[str, list[dict]]]) -> list[dict]:
                 merged[key] = {
                     "title": title, "authors": a.get("authors") or [], "journal": a.get("journal"),
                     "issns": [i.upper() for i in a.get("issns") or []], "year": a.get("year"),
+                    **{k: a.get(k) for k in PLACE},
                     "doi": a.get("doi"), "abstract": a.get("abstract"), "keywords": a.get("keywords") or [],
                     "links": list(links), "diamond": a.get("diamond"),
                     "scielo_collection": a.get("scielo_collection"), "found_in": [source], "rank": pos,
@@ -1250,7 +1261,7 @@ def _merge_results(pools: list[tuple[str, list[dict]]]) -> list[dict]:
             cur["rank"] = min(cur["rank"], pos)
             cur["found_in"].append(source)
             cur["links"] = list(dict.fromkeys(cur["links"] + list(links)))
-            for k in ("abstract", "keywords", "year", "journal", "scielo_collection"):
+            for k in ("authors", "abstract", "keywords", "year", *PLACE, "journal", "scielo_collection"):
                 if not cur.get(k) and a.get(k):
                     cur[k] = a[k]
     return sorted(merged.values(), key=lambda a: a["rank"])
@@ -1325,8 +1336,8 @@ async def search_papers(
     for a in picked:
         ref = a.get("doi") or (a["links"] or [None])[0]
         item = {
-            "ref": ref, "title": a["title"], "authors": a["authors"][:6], "journal": a["journal"],
-            "year": a["year"], "doi": a.get("doi"), "diamond": a["diamond"], "found_in": a["found_in"],
+            "ref": ref, "title": a["title"], "authors": a["authors"], "journal": a["journal"],
+            "year": a["year"], **{k: a[k] for k in PLACE if a.get(k)}, "doi": a.get("doi"), "diamond": a["diamond"], "found_in": a["found_in"],
             "abstract": _clip(re.sub(r"\s+", " ", a.get("abstract") or ""), 700) or None,
         }
         if root is not None:

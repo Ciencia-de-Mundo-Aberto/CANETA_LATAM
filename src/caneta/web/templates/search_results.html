@@ -24,7 +24,7 @@
       <strong>{{ p.title }}</strong> <span class="muted">({{ p.year or 's.d.' }})</span>
       {% if p.in_project %}<span class="badge ok">{{ t('already_added') }}</span>{% endif %}
       {% if p.semantic is defined %}<span class="badge" title="{{ t('semantic_hint') }}">≈ {{ (p.semantic * 100) | round | int }}%</span>{% endif %}
-      <div class="small muted">{{ (p.authors or [])[:4] | join('; ') }} — <em>{{ p.journal }}</em> · {{ p.found_in | join(', ') }}{% if p.diamond %} · 💎 Diamond{% endif %}</div>
+      <div class="small muted">{{ (p.authors or [])[:4] | join('; ') }}{{ ' et al.' if (p.authors or []) | length > 4 }} — <em>{{ p.journal }}</em> · {{ p.found_in | join(', ') }}{% if p.diamond %} · 💎 Diamond{% endif %}</div>
       {% if p.abstract %}<p class="small">{{ p.abstract }}</p>{% endif %}
       {% if p.doi %}<a class="small" href="https://doi.org/{{ p.doi }}" target="_blank" rel="noopener">doi:{{ p.doi }}</a>{% endif %}
     </div>

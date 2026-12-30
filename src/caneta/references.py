@@ -67,6 +67,7 @@ def csl_from_paper(paper: dict, existing: set[str], source: str = "mcp") -> dict
         "title": paper.get("title"),
         "author": [_name_parts(a) for a in authors if a],
         "container-title": paper.get("journal"),
+        **{csl: str(paper[k]) for k, csl in (("volume", "volume"), ("issue", "issue"), ("pages", "page")) if paper.get(k)},
         "DOI": paper.get("doi"),
         "URL": (f"https://doi.org/{paper['doi']}" if paper.get("doi") else (paper.get("links") or [None])[0]),
         "abstract": paper.get("abstract"),
