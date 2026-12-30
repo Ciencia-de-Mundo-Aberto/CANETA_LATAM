@@ -28,6 +28,8 @@ from . import (
     jobs,
     journals,
     manuscript_import,
+    norms,
+    prepare,
     references,
     semantic,
     writing,
@@ -649,6 +651,49 @@ def create_app(token: str | None = None) -> FastAPI:
         proj.save()
         proj.log("authors_saved", authors=len(proj.data["authors"]), blind=proj.data["blind"], action=verb)
         return authors_render(request, proj, rows, msg, err)  # rows: keeps a blank row just added
+
+    # ------------------------------------------------------------------ ready to submit?
+    @app.get("/p/{slug}/prepare", response_class=HTMLResponse)
+    def prepare_page(request: Request, slug: str):
+        proj = store.load(slug)
+        saved, used = proj.data.get("ai_declaration") or {}, prepare.usage(proj)
+        return render(request, "prepare.html", proj=proj, items=prepare.checklist(proj), norms=prepare.get_norms(proj),
+                      LIMITS=norms.LIMITS, STATEMENTS=norms.STATEMENTS, used=used, saved=bool(saved),
+                      outdated=bool(saved) and saved.get("calls") != used["calls"],
+                      declaration=saved.get("text") or prepare.declaration(proj), placed=prepare.declared_section(proj))
+
+    @app.post("/p/{slug}/prepare/norms")
+    async def prepare_norms(request: Request, slug: str):
+        """Two buttons: read the pasted guidelines, or keep the limits as the author corrected them."""
+        proj, form = store.load(slug), await request.form()
+        text = str(form.get("norms_text") or "").replace("\r\n", "\n")
+        if form.get("action") == "read":
+            data = norms.read(text)
+        else:
+            data = {"limits": {k: int(v) for k in norms.LIMITS if (v := str(form.get(k) or "").strip()).isdigit()},
+                    "languages": [x for x in ("pt", "es", "en") if x in form.getlist("languages")],
+                    "blind": bool(form.get("blind")), "found": prepare.get_norms(proj)["found"],
+                    "statements": [x for x in norms.STATEMENTS if x in form.getlist("statements")]}
+        proj.data["norms"] = {"text": text, **data}
+        proj.save()
+        proj.log("norms_saved", limits=data["limits"], source=str(form.get("action") or "save"))
+        return to(f"/p/{slug}/prepare?n={secrets.token_hex(2)}#normas")
+
+    @app.post("/p/{slug}/prepare/declaration")
+    def prepare_declaration(slug: str, text: str = Form(""), action: str = Form("save")):
+        proj = store.load(slug)
+        if action == "rebuild":
+            proj.data["ai_declaration"] = None
+        else:
+            text = text.replace("\r\n", "\n")
+            proj.data["ai_declaration"] = {"text": text, "calls": prepare.usage(proj)["calls"]}
+        proj.save()
+        if action == "insert":
+            try:
+                return to(f"/p/{slug}/s/{prepare.put_in_manuscript(proj, text).id}")
+            except StateError:
+                return HTMLResponse(f"<div class='notice err'>{i18n.tr('approved_notice')}</div>")
+        return to(f"/p/{slug}/prepare?d={secrets.token_hex(2)}#declaracao")
 
     # ------------------------------------------------------------------ export / checkpoint / log
     @app.get("/p/{slug}/export", response_class=HTMLResponse)

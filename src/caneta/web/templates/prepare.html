@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ t('prep_page') }} · {{ proj.title }}{% endblock %}
+{% block body %}
+<h1>{{ t('prep_page') }}</h1>
+<p>{{ t('prep_intro') }}</p>
+{% set todo = items | selectattr('state', 'equalto', 'todo') | list | length %}
+{% set check = items | selectattr('state', 'equalto', 'check') | list | length %}
+<p class="notice {{ 'warn' if todo else 'ok' }}"><strong>{{ t('prep_summary', todo=todo, check=check) }}</strong></p>
+<ul class="prep">
+  {% for i in items %}
+  <li class="prep-{{ i.state }}">
+    <span class="badge prep-{{ i.state }}">{{ t('prep_state_' ~ i.state) }}</span>
+    <div><strong>{% if i.url %}<a href="{{ i.url }}">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}{{ ':' if i.detail }}</strong>{% if i.detail %} <span>{{ i.detail }}</span>{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+
+<h2 id="normas">{{ t('norms_title') }}</h2>
+<form class="card" hx-post="/p/{{ proj.slug }}/prepare/norms">
+  <p class="small">{{ t('norms_desc') }}</p>
+  <textarea name="norms_text" rows="6" placeholder="{{ t('norms_ph') }}">{{ norms.text }}</textarea>
+  <div class="row"><button name="action" value="read">{{ t('norms_read') }}</button> <small class="muted">{{ t('norms_read_hint') }}</small></div>
+  <div class="limits">
+    {% for k in LIMITS %}
+    <label class="small">{{ t('norm_' ~ k) }} <input name="{{ k }}" inputmode="numeric" pattern="[0-9]*" value="{{ norms.limits.get(k, '') }}">
+      {% if norms.found.get(k) %}<small class="muted">“{{ norms.found[k][:160] }}”</small>{% endif %}</label>
+    {% endfor %}
+  </div>
+  <fieldset class="row small"><legend>{{ t('norm_languages') }}</legend>
+    {% for l in ('pt', 'es', 'en') %}<label><input type="checkbox" name="languages" value="{{ l }}" {{ 'checked' if l in norms.languages }}> {{ t('lang_' ~ l) }}</label>{% endfor %}
+  </fieldset>
+  <fieldset class="row small"><legend>{{ t('norm_statements') }}</legend>
+    {% for s in STATEMENTS %}<label><input type="checkbox" name="statements" value="{{ s }}" {{ 'checked' if s in norms.statements }}> {{ t('prep_' ~ ('ai' if s == 'ai_use' else s)) }}</label>{% endfor %}
+    <label><input type="checkbox" name="blind" value="1" {{ 'checked' if norms.blind }}> {{ t('norm_blind') }}</label>
+  </fieldset>
+  <div class="row"><button class="primary" name="action" value="save">{{ t('norms_save') }}</button></div>
+</form>
+
+<h2 id="declaracao">{{ t('decl_title') }}</h2>
+<form class="card" hx-post="/p/{{ proj.slug }}/prepare/declaration" hx-target="#decl-msg">
+  <p class="small">{{ t('decl_desc') }}</p>
+  <div class="notice warn small">⚠ {{ t('decl_outside') }}</div>
+  {% if outdated %}<div class="notice warn small">{{ t('decl_outdated') }}</div>{% endif %}
+  <textarea name="text" rows="10">{{ declaration }}</textarea>
+  <p class="small muted">{{ t('decl_scielo') }} <a href="https://wp.scielo.org/wp-content/uploads/Guia-de-uso-de-ferramentas-e-recursos-de-IA-20230914.pdf" target="_blank" rel="noopener">{{ t('decl_scielo_link') }}</a></p>
+  <div class="row">
+    <button class="primary" name="action" value="insert">{{ t('decl_update') if placed else t('decl_insert') }}</button>
+    <button name="action" value="save">{{ t('save') }}</button>
+    {% if saved %}<button class="ghost" name="action" value="rebuild" hx-confirm="{{ t('decl_rebuild_confirm') }}">{{ t('decl_rebuild') }}</button>{% endif %}
+    <a class="small" href="/p/{{ proj.slug }}/log">{{ t('decl_log') }}</a>
+  </div>
+  <div id="decl-msg"></div>
+</form>
+{% endblock %}

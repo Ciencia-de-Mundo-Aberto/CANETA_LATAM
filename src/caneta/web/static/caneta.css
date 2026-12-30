@@ -137,6 +137,14 @@ label.result p { margin: 4px 0; }
   .editor-toolbar button { color: var(--ink) !important; } .CodeMirror-cursor { border-color: var(--ink); }
 }
 
+/* ready to submit */
+ul.prep { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.prep li { display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+ul.prep li > div { min-width: 0; overflow-wrap: anywhere; } ul.prep .badge { flex: none; min-width: 5.4em; text-align: center; margin-top: 2px; }
+.badge.prep-todo { background: rgba(179,38,30,.15); color: var(--err); } .badge.prep-check { background: rgba(242,193,78,.35); } .badge.prep-ok { background: rgba(46,125,79,.18); color: var(--ok); }
+.limits { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 6px 10px; }
+
 /* about page */
 .prose { max-width: 78ch; margin: 0 auto; font-size: 1.02rem; }
 .prose h1 { font-size: 1.8rem; } .prose h2 { margin-top: 1.6em; }

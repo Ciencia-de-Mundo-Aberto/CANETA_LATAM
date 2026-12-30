@@ -43,6 +43,27 @@ def finding(rule: str, excerpt: str, description: str, priority: str = "média",
             "descricao": description, "acao_sugerida": action, "edit": edit, "confianca": "alta"}
 
 
+# ------------------------------------------------------------------ counting
+KEYWORDS_LINE = re.compile(r"^[\W_]*(?:palavras[- ]?chaves?|palabras[- ]?claves?|key[- ]?words?|descritores|descriptores|"
+                           r"unitermos)[\W_]*?[:.—–-].*$", re.I | re.M)
+
+
+def without_keywords(text: str) -> str:
+    return KEYWORDS_LINE.sub("", text)
+
+
+def plain(text: str) -> str:
+    """The text as a reader sees it: no citation keys, images, formulas, code or Markdown marks."""
+    text = re.sub(r"```.*?```|\$\$.*?\$\$|!\[[^\]]*\]\([^)]*\)(?:\{[^}]*\})?|\[[^\[\]]*@[^\[\]]*\]", " ", text, flags=re.S)
+    text = re.sub(r"\[([^\[\]]+)\]\([^)]*\)", r"\1", text)
+    return re.sub(r"\{[#.][^}]*\}|\\\w+\{[^}]*\}|^#{1,6} |^\s*[-*+] |[*_`|]", " ", text, flags=re.M)
+
+
+def count_words(text: str) -> int:
+    """Words as a word processor counts them ("guarda-chuva" and "45,3" are one each)."""
+    return len(re.findall(r"[^\W_]+(?:[-'’.,/][^\W_]+)*", plain(text)))
+
+
 # ------------------------------------------------------------------ numbers
 def number_values(token: str) -> set[Decimal]:
     """What a written number can mean: "45,30" and "45.3" are the same; "1.300" is 1300 in Portuguese and 1.3 in
@@ -243,7 +264,7 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
     for title in empty_headings(text):
         out.append(finding("7", title, "Título sem conteúdo.", "média", "Estrutura"))
     if word_limit:
-        words = len(re.findall(r"[^\W_]+", text))
+        words = count_words(without_keywords(text))
         if words > word_limit:
             out.append(finding("10", text.strip()[:60], f"{words} palavras; o limite da revista é {word_limit}.",
                                "baixa", "Estrutura", "Considere encurtar."))

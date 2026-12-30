@@ -187,7 +187,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     refs = project.references()
     known = {r["id"] for r in refs}
     material = material_text(project)
-    rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs)
+    rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs,
+                                            word_limit=_word_limit(project, sec.kind))
     fulltexts = {r["id"]: full for r in refs if r["id"] in references.cited_keys(text)
                  and (full := discovery.read_fulltext(project, r))}
     rule_findings += grounding.check_numbers_against_fulltext(text, fulltexts)
@@ -250,6 +251,12 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
         project.set_state(section_id, "revising")
     project.log("review_round", section=section_id, round=number, groups=len(groups), errors=list(errors))
     return data
+
+
+def _word_limit(project: Project, kind: str) -> int | None:
+    """The limit of the journal's guidelines for this kind of section (see norms)."""
+    limit = ((project.data.get("norms") or {}).get("limits") or {}).get("abstract_words")
+    return limit if kind == "abstract" and isinstance(limit, int) else None
 
 
 def material_text(project: Project, limit: int = 400_000) -> str:

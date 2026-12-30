@@ -158,13 +158,13 @@ class Project:
         with (self.path / "log.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
 
-    def events(self, limit: int = 200) -> list[dict]:
+    def events(self, limit: int | None = 200) -> list[dict]:
         try:
             lines = (self.path / "log.jsonl").read_text(encoding="utf-8").splitlines()
         except OSError:
             return []
         out = []
-        for line in lines[-limit:]:
+        for line in lines[-limit:] if limit else lines:
             try:
                 out.append(json.loads(line))
             except ValueError:

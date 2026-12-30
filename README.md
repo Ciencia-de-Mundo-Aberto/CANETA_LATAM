@@ -85,6 +85,7 @@ uv tool uninstall caneta
   - Também exporta Markdown, PDF (se houver TeX instalado), BibTeX e CSL-JSON.
   - Os estilos APA, ABNT e Vancouver são aplicados automaticamente.
 - **Autores e afiliações.** Nomes, afiliações, e-mail de correspondência e ORCID, recolhidos do LaTeX original ou do ORCID, entram no Word, no PDF e no LaTeX. Para revistas **duplo-cego**, o manuscrito sai anônimo, a CANETA gera uma folha de rosto separada e avisa onde o texto ainda identifica os autores.
+- **Preparação para submeter.** Uma lista do que falta, contada ou conferida pelo programa, sem IA: limites do resumo e do texto, idiomas, palavras-chave, citações e referências incompletas, anonimato, financiamento e conflito de interesses. Você cola as normas da revista e a CANETA lê os limites. A **declaração de uso de IA** é montada a partir do registro do projeto, e você edita.
 - **Checkpoint.** Salve e retome o projeto inteiro num único arquivo `.caneta`, em qualquer computador.
 - **Transparência.** Cada chamada de IA (provedor, modelo e hash do texto enviado) fica registrada no projeto.
 
