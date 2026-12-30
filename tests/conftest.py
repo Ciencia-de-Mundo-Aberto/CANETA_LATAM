@@ -46,6 +46,14 @@ def fake():
 
 
 @pytest.fixture
+def assisted():
+    """Assisted mode on: the AI may propose text (off by default)."""
+    cfg = config.load()
+    cfg.assisted = True
+    config.save(cfg)
+
+
+@pytest.fixture
 def sample_refs():
     return [
         {"id": "silva2023hidroides", "type": "article-journal", "title": "Hidroides do litoral de Sergipe",

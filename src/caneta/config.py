@@ -28,6 +28,7 @@ class Config:
     languagetool: str = "off"  # off | public | local
     languagetool_url: str = "http://localhost:8081/v2"
     semantic: bool = False  # meaning-based search with local embeddings (see semantic.py)
+    assisted: bool = False  # the AI may rewrite text (as proposals); off, it only points out and asks
     setup_done: bool = False
 
     @property

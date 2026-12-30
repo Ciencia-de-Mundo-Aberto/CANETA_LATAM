@@ -38,7 +38,7 @@ def test_session_guard():
     assert c.get("/auth", params={"t": "wrong"}).status_code == 401
 
 
-def test_setup_then_full_section_cycle(client, fake, monkeypatch):
+def test_setup_then_full_section_cycle(client, fake, assisted, monkeypatch):
     cfg = config.load()
     cfg.setup_done = False
     config.save(cfg)
@@ -122,7 +122,7 @@ def test_save_that_fails_is_not_reported_as_saved(client):
     assert r.status_code == 409 and r.headers["content-type"].startswith("text/plain") and r.text
 
 
-def test_one_task_per_section_and_stale_findings(client, fake, monkeypatch):
+def test_one_task_per_section_and_stale_findings(client, fake, assisted, monkeypatch):
     import threading
 
     from caneta import jobs
@@ -187,7 +187,7 @@ def test_review_card_buttons_post_to_the_section_url(client, fake, monkeypatch):
     assert "o revisor não propôs um texto" in page  # the buttons explain themselves
 
 
-def test_agree_and_fix_with_ai(client, fake, monkeypatch):
+def test_agree_and_fix_with_ai(client, fake, assisted, monkeypatch):
     """'Concordo (corrigir com IA)': the AI rewrites the flagged passage, the author sees the diff and accepts,
     and the finding is marked edited."""
     cfg = config.load()

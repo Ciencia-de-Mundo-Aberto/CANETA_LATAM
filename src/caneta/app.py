@@ -134,6 +134,13 @@ def create_app(token: str | None = None) -> FastAPI:
         semantic.disable()
         return to("/setup?off=semantic#recursos")
 
+    @app.post("/setup/assisted")
+    def setup_assisted(on: str = Form("")):
+        cfg = config.load()
+        cfg.assisted = bool(on)
+        config.save(cfg)
+        return to(f"/setup?assistido={'on' if on else 'off'}#assistido")
+
     @app.get("/setup", response_class=HTMLResponse)
     def setup(request: Request):
         return render(request, "setup.html", clis=registry.detect_clis(), ocr_available=extras.ocr_available(),
@@ -331,8 +338,10 @@ def create_app(token: str | None = None) -> FastAPI:
             resp.headers["HX-Refresh"] = "true"  # the editor must show the corrected text
         return resp
 
-    # ------------------------------------------------------------------ AI writing proposals
+    # ------------------------------------------------------------------ AI writing proposals (assisted mode only)
     def _proposal_job(request, slug, sid, title, fn, *args, text: str | None = None):
+        if not config.load().assisted:
+            return HTMLResponse(f"<div class='notice warn'>{i18n.tr('assisted_only')}</div>")
         busy = jobs.running(section_key(slug, sid))
         if busy:
             return job_response(request, busy)

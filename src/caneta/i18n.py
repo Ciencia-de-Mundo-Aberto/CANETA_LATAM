@@ -6,6 +6,8 @@ import json
 from functools import cache
 from pathlib import Path
 
+from . import config
+
 FOLDER = Path(__file__).parent / "locales"
 
 
@@ -25,3 +27,8 @@ def translator(lang: str):
         return text.format(**kw) if kw else text
 
     return t
+
+
+def tr(key: str, **kw) -> str:
+    """A string in the author's interface language, for messages written outside the templates."""
+    return translator(config.load().lang)(key, **kw)

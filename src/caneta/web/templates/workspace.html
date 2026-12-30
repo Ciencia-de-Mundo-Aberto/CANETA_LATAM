@@ -82,6 +82,8 @@
       <button>{{ t('run_review') }}</button>
     </form>
 
+    {% if cfg.assisted %}
+    <p class="small muted">✍️ {{ t('assisted_tools') }}</p>
     <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/polish" hx-target="#job" hx-include="#editor">
       <h4>✨ {{ t('tool_polish') }}</h4>
       <p class="small">{{ t('tool_polish_desc') }}</p>
@@ -125,6 +127,9 @@
       {% endif %}
       <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('get_fulltext') }}</a>
     </form>
+    {% endif %}
+    {% elif cfg.provider != 'none' %}
+    <p class="small muted">{{ t('assisted_hint') }} <a href="/setup#assistido">{{ t('nav_settings') }}</a></p>
     {% endif %}
 
     <div class="tool approve">

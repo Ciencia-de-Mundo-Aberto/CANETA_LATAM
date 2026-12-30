@@ -1,0 +1,11 @@
+<h2 id="assistido">6. {{ t('assisted_title') }}</h2>
+<div class="card">
+  <p>{{ t('assisted_desc') }}</p>
+  {% if cfg.assisted %}
+    <p><span class="badge warn">{{ t('assisted_on') }}</span></p>
+    <button class="ghost small" hx-post="/setup/assisted">{{ t('turn_off') }}</button>
+  {% else %}
+    <p><span class="badge ok">{{ t('assisted_off') }}</span></p>
+    <button hx-post="/setup/assisted" hx-vals='{"on": "1"}'>{{ t('turn_on') }}</button>
+  {% endif %}
+</div>
