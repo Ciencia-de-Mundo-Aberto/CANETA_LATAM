@@ -99,13 +99,34 @@ def add(refs: list[dict], items: list[dict]) -> tuple[list[dict], list[str]]:
     return refs, out_keys
 
 
+BIB_LANGUAGE = re.compile(r"\b(?:langid|hyphenation)\s*=\s*(?:\{[^{}]*\}|\"[^\"]*\"|\w+)\s*,?", re.I)
+BIB_ENTRY = re.compile(r"^(\s*@(?!string|preamble|comment)\w+\s*\{\s*[^,\s{}]+\s*,)", re.I | re.M)
+TITLES = ("title", "title-short", "container-title", "container-title-short", "collection-title", "event-title",
+          "volume-title", "original-title")
+
+
+def _titles_as_written(bib: str) -> dict[str, dict]:
+    """{key: title fields} with their capitals. pandoc takes entries for English and lower-cases their titles
+    ("Bacia de Sergipe" → "bacia de sergipe"); saying they are in another language keeps the author's spelling."""
+    import pypandoc
+
+    marked = BIB_ENTRY.sub(r"\1 langid = {brazilian},", BIB_LANGUAGE.sub("", bib))
+    items = json.loads(pypandoc.convert_text(marked, "csljson", format="biblatex") or "[]")
+    return {it["id"]: {k: it[k] for k in TITLES if it.get(k)} for it in items}
+
+
 def import_bibtex(path: Path) -> list[dict]:
     """BibTeX/BibLaTeX → CSL-JSON via pandoc. Uploaded entries are marked as not verified."""
     import pypandoc
 
     raw = pypandoc.convert_file(str(path), "csljson", format="biblatex")
     items = json.loads(raw) if raw.strip() else []
+    try:
+        written = _titles_as_written(Path(path).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - keep what pandoc gave rather than lose the references
+        written = {}
     for it in items:
+        it.update(written.get(it["id"], {}))
         it["caneta"] = {"source": "upload", "verified": False}
     return items
 
