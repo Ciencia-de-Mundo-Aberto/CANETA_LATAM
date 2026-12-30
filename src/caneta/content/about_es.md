@@ -9,7 +9,7 @@ CANETA es un asistente **abierto** de escritura científica. Te acompaña del bo
 - **Escribir con método.** Traes un artículo listo o empiezas desde cero. CANETA divide el trabajo en secciones; cada una es revisada de forma independiente por revisores que citan el fragmento exacto. **Tú decides** cada observación antes de seguir.
 - **Citar sin inventar.** Las citas vienen de literatura abierta (SciELO, DOAJ, Redalyc, LA Referencia) encontrada por CANETA o de tu propio material. La IA nunca genera datos bibliográficos; las citas inventadas se eliminan automáticamente.
 - **Comparar resultados.** En resultados y discusión, CANETA descarga el texto completo de trabajos relacionados y verifica en el original los números citados.
-- **Elegir la revista.** Sugiere revistas Diamante indexadas (Qualis 2021-2024, citas, alcance) y usa la plantilla de la propia revista.
+- **Elegir la revista.** Sugiere revistas gratuitas cercanas a tu texto, dice por qué combina cada una y muestra cuándo DOAJ confirmó que no cobra.
 
 ## Por qué existe
 

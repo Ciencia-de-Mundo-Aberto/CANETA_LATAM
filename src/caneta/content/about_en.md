@@ -9,7 +9,7 @@ CANETA is an **open** scientific writing assistant. It takes you from draft to s
 - **Writing with method.** Bring a finished paper or start from scratch. CANETA splits the work into sections; each one is reviewed independently by reviewers that quote the exact passage. **You decide** each finding before moving on.
 - **Citing without inventing.** Citations come from open literature (SciELO, DOAJ, Redalyc, LA Referencia) found by CANETA, or from your own material. The AI never produces bibliographic data; invented citations are removed automatically.
 - **Comparing results.** In results and discussion, CANETA downloads the full text of related work and checks quoted numbers against the original.
-- **Choosing the journal.** It suggests indexed Diamond journals (Qualis 2021-2024, citations, scope) and uses the journal's own template.
+- **Choosing the journal.** It suggests free journals close to your text, says why each one matches and shows when DOAJ confirmed that it charges nothing.
 
 ## Why it exists
 

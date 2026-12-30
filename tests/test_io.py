@@ -189,14 +189,6 @@ def test_export_docx_and_md_render_citations(sample_refs):
     assert "silva2023hidroides" in bib
 
 
-def test_journal_matching_ranks_by_scope():
-    eng = journals.match("concreto estruturas engenharia civil materiais de construção cimento durabilidade", k=5)
-    assert eng and any(j["area"] == "Engenharias" or "Construc" in j["journal"] for j in eng)
-    edu = journals.match("ensino de ciências formação de professores educação básica", k=5)
-    assert any(j["area"] in ("Ciencias_Humanas", "Multidisciplinar") for j in edu)
-    assert journals.profile(edu[0])["name"]
-
-
 def test_discovery_add_papers_builds_csl_from_mcp_data(monkeypatch):
     proj = store.create("Busca", mode="B")
     papers = [{"ref": "10.1/x", "title": "Hydroids from Bahia", "authors": ["Marques, Antonio Carlos", "Pérez, C."],
@@ -211,35 +203,9 @@ def test_discovery_add_papers_builds_csl_from_mcp_data(monkeypatch):
     assert ref["issued"] == {"date-parts": [[2021]]}
 
 
-def test_journal_matching_ignores_markup_and_open_access_boilerplate():
-    from caneta import journals
-
-    # every indexed journal is Diamond OA: "acesso aberto e gratuito" must not pull in a music journal
-    text = ("O acesso aberto e gratuito ao conteúdo científico depende da comunicação científica, "
-            "da bibliometria e da produção científica [@silva2023] (Seção [2](#sec:x){reference-type=\"ref\" "
-            "reference=\"sec:x\"}).")
-    assert "type" not in journals.tokens(text) and "silva" not in journals.tokens(text)
-    top = journals.match(text, k=5)
-    assert all("Vortex" not in r["journal"] for r in top)
-    assert any(r["area"] == "Ciencias_Sociais_Aplicadas" for r in top[:3])
-
-
-def test_liinc_is_indexed_with_its_templates():
-    from caneta import journals
-
-    row = next(r for r in journals.load_index() if r["issn"] == "1808-3536")
-    assert row["journal"] == "Liinc em Revista" and row["qualis_estrato"] == "A1"
-    files = [t["file"] for t in journals.template_sources(row["id"])]
-    assert "LIINC_Template_2025_v2.docx" in files
-    top = journals.match("Comunicação científica, acesso aberto, cientometria e políticas de informação na "
-                         "América Latina: produção e circulação do conhecimento.", k=5)
-    assert any(r["journal"] == "Liinc em Revista" for r in top)
-
-
 def test_fetch_template_retries_a_refused_download(tmp_path, monkeypatch):
     import httpx
 
-    from caneta import journals
 
     calls = []
 

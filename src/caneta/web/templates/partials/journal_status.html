@@ -1,0 +1,4 @@
+{% for j in rows if now %}{% set st = now[j.id] %}{% for slot in ['chosen', 'found', 'named'] %}
+<span id="{{ slot }}-{{ j.id }}" hx-swap-oob="true">{% include "partials/journal_badge.html" %}</span>
+{% endfor %}{% endfor %}
+<span class="small muted">{{ t('doaj_asked') if now else t('doaj_silent') }}</span>

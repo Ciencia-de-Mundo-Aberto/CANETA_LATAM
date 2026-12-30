@@ -6,7 +6,7 @@ articles it published. A manuscript is compared with every profile by TF-IDF cos
 data/journals/language.json brings Portuguese, Spanish and English spellings to one form (educação/educación/
 education) and groups common words that differ (água/agua/water).
 
-The web page (web/suggest.js) runs the same steps on the same two files; tests/test_suggest.py checks that both
+The web page (web/suggest.js) runs the same steps on the same two files; tests/test_page.py checks that both
 give the same answer. The Qualis stratum is shown next to a journal and never changes its position."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -29,7 +30,11 @@ MARKUP = re.compile(
     r"|\\(?:eq)?ref\{[^}]*\}|\\label\{[^}]*\}"     # cross-references and labels
     r"|\[@[^\]]*\]|@[\w:.-]+"                       # pandoc citations
     r"|\{[^{}]*=[^{}]*\}|\(#[^)]*\)"                # pandoc attributes and anchors
-    r"|https?://\S+|\$[^$]*\$|<[^<>]*>")            # URLs, math and tags
+    r"|https?://\S+|\$[^$]*\$|<[^<>]*>",            # URLs, math and tags
+    re.ASCII)
+
+HYPHENATED = re.compile(r"([^\W\d_])-[ \t]*\r?\n[ \t]*([^\W\d_])")  # "educa-↵ção", as copied from a PDF
+WORD = re.compile(r"[^\W\d_]+")
 
 # Status of "free to publish", from strongest to weakest evidence
 DOAJ, JOURNAL, UNCONFIRMED, CHARGES = "doaj", "journal", "unconfirmed", "charges"
@@ -50,7 +55,7 @@ class Language:
             for w in words:
                 self.groups.setdefault(w, name)
                 stems.setdefault(self.stem(w), set()).add(name)
-        self.group_stems = {s: next(iter(n)) for s, n in stems.items() if len(n) == 1 and len(s) >= 5}
+        self.group_stems = {s: next(iter(n)) for s, n in stems.items() if len(n) == 1 and len(s) >= 6}
 
     def stem(self, word: str) -> str:
         for rx, to in self.spelling:
@@ -71,9 +76,14 @@ class Language:
         return self.group_stems.get(s, s)
 
     def terms(self, text: str) -> list[tuple[str, str]]:
-        """(term, word as folded) for each word that says something about the subject."""
-        words = re.findall(r"[a-z]{3,}", fold(MARKUP.sub(" ", text or "")))
-        return [(self.term(w), w) for w in words if w not in self.stop]
+        """(term, word as the author typed it) for each word that says something about the subject."""
+        text = unicodedata.normalize("NFC", HYPHENATED.sub(r"\1\2", MARKUP.sub(" ", text or "")))
+        out = []
+        for typed in WORD.findall(text):
+            w = fold(typed)
+            if len(w) >= 3 and w.isascii() and w not in self.stop:
+                out.append((self.term(w), typed if typed[1:] != typed[1:].lower() else typed.lower()))
+        return out
 
 
 @lru_cache(maxsize=1)

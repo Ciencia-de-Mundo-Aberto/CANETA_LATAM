@@ -48,6 +48,7 @@ CANETA runs on the user's own computer and listens only on `127.0.0.1`. It has *
 **While CANETA is used**, only as a result of the user's own choices:
 
 - **AI provider chosen by the user** in Settings: the text of the section being worked on, the user's instructions and the retrieved sources are sent to that provider (Anthropic, OpenAI or NVIDIA NIM APIs with the user's own key; the Claude or Codex command-line tools installed by the user; or a local Ollama server, which stays on the computer). With the "no AI" mode, nothing is sent to any AI provider. Each AI call (provider, model, hash of the text sent) is recorded in the project.
+- **Journal fees**: when you open the journal page, the ISSNs of the suggested journals are sent to DOAJ to check that they are still free. Your text is not sent.
 - **Literature search**: search terms are sent to SciELO, DOAJ, LA Referencia and Oasisbr, and open-access full texts are downloaded from the publishers' sites to compare results.
 - **Authors**: ORCID iDs entered by the user are looked up on ORCID.
 - **Journal templates**: the template of the journal the user picks is downloaded from that journal's website.

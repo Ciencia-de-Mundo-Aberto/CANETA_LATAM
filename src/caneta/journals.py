@@ -1,28 +1,23 @@
-"""Journal matching within the CANETA index: 118 Diamond OA journals (LATAM focus) with Qualis 2021-2024,
-OpenAlex 2-year citedness, scope and themes.
+"""Journals: suggestions for a manuscript, live check of fees in DOAJ, and templates.
 
-Ranking: TF-IDF cosine (pure Python) between the manuscript (title + abstract + keywords + intro) and each
-journal's scope + themes + subarea, plus a small boost for Qualis stratum and citedness. The author can
-always choose another journal. Templates are not redistributed: they are downloaded on demand from the
-journal's own site (URL in data/journals/templates.json)."""
+The suggestions come from suggest.py over the list built from DOAJ. The hand-made index (_INDICE_GERAL.csv, 118
+journals) adds scope, Qualis and templates to the journals it covers. Templates are not redistributed: they are
+downloaded on demand from the journal's own site (URL in data/journals/templates.json)."""
 
 from __future__ import annotations
 
 import csv
 import json
-import math
 import re
-from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-from . import semantic
+from . import suggest
 from .sections import fold
 
 DATA = Path(__file__).parent / "data" / "journals"
 INDEX = DATA / "_INDICE_GERAL.csv"
 TEMPLATES = DATA / "templates.json"
-QUALIS_BOOST = {"A1": 0.12, "A2": 0.10, "A3": 0.08, "A4": 0.06, "B1": 0.04, "B2": 0.03, "B3": 0.02, "B4": 0.01}
 STOPWORDS = set("""
 a o os as um uma uns umas de da do das dos em no na nos nas por para com sem sob sobre entre e ou que se seu sua
 seus suas como mais menos muito ja nao sim ser estar foi sao este esta estes estas isso esse essa ao aos pelo pela
@@ -38,20 +33,12 @@ aberto aberta abiertos abierto abierta open acesso acceso access gratuito gratui
 diamante diamond online conteudo contenido content licenca licencia license creative commons issn qualis
 publicacao publicacoes publicacion publicaciones publication publications pares peer review avaliados
 """.split())
-# every journal in the index is Diamond OA: words about open access, licences and peer review only repeat
-# that (a music journal "100% gratuito, de acesso aberto" must not match a text about open access)
-MARKUP = re.compile(
-    r"\\[pt]?cite[pt]?\*?(\[[^\]]*\])*\{[^}]*\}"  # LaTeX citations
-    r"|\\(?:eq)?ref\{[^}]*\}|\\label\{[^}]*\}"     # cross-references and labels
-    r"|\[@[^\]]*\]|@[\w:.-]+"                       # pandoc citations
-    r"|\{[^{}]*=[^{}]*\}|\(#[^)]*\)"                # pandoc attributes {reference-type=...} and #anchors
-    r"|https?://\S+|\$[^$]*\$")                     # URLs and math
 STEM = 5  # compare the first 5 letters: biologia/biology/biología → "biolo", marinho/marine/marino → "marin"
 
 
 def tokens(text: str) -> list[str]:
     """Folded, stopword-free word stems, so pt/es/en texts and scopes can match each other."""
-    return [w[:STEM] for w in re.findall(r"[a-z]{3,}", fold(MARKUP.sub(" ", text))) if w not in STOPWORDS]
+    return [w[:STEM] for w in re.findall(r"[a-z]{3,}", fold(suggest.MARKUP.sub(" ", text))) if w not in STOPWORDS]
 
 
 @lru_cache(maxsize=1)
@@ -72,85 +59,90 @@ def templates_map() -> dict:
 
 
 def get(journal_id: str) -> dict | None:
-    return next((r for r in load_index() if r["id"] == journal_id), None)
+    """By ISSN, or by the "<area>/<folder>" id that projects made before version 0.1.12 stored."""
+    return next((r for r in suggest.index().journals
+                 if journal_id in r["issn"] or journal_id == r.get("curated")), None)
 
 
-def _doc(row: dict) -> str:
-    return " ".join([row.get("escopo", ""), row.get("temas_principais", ""), row.get("subarea", ""),
-                     row.get("journal", ""), row.get("qualis_area_mae", "")])
+def suggest_for(text: str, k: int = 5, region: str = "la") -> dict:
+    """The journals closest to the text: {"level": good|weak|none|short, "results": [...]} (see suggest.py).
+    region: "la" (Latin America and the Caribbean), "ib" (plus Spain and Portugal) or "all"."""
+    allowed = {"la": {"la"}, "ib": {"la", "ib"}}.get(region)
+    return suggest.index().suggest(text, k, lambda r: not allowed or r["region"] in allowed)
 
 
-@lru_cache(maxsize=1)
-def _idf() -> tuple[dict, list[Counter]]:
-    docs = [Counter(tokens(_doc(r))) for r in load_index()]
-    df = Counter(t for d in docs for t in d)
-    n = len(docs)
-    return {t: math.log((1 + n) / (1 + c)) + 1 for t, c in df.items()}, docs
+def meta() -> dict:
+    return suggest.index().meta
 
 
-def _vec(counts: Counter, idf: dict) -> dict:
-    v = {t: (1 + math.log(c)) * idf.get(t, 0.0) for t, c in counts.items() if t in idf}
-    norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
-    return {t: x / norm for t, x in v.items()}
+def day(iso: str, lang: str) -> str:
+    """2026-12-30 → 30/12/2026, except in English, where the order would be ambiguous."""
+    y, m, d = (iso.split("-") + ["", ""])[:3]
+    return iso if lang == "en" or not d else f"{d}/{m}/{y}"
 
 
-def match(text: str, k: int = 5, area: str | None = None) -> list[dict]:
-    idf, docs = _idf()
-    q = _vec(Counter(tokens(text)), idf)
-    out = []
-    for row, d in zip(load_index(), docs, strict=True):
-        if area and area != row["area"]:
-            continue
-        dv = _vec(d, idf)
-        common = {t: q[t] * dv[t] for t in q.keys() & dv.keys()}
-        sim = sum(common.values())
-        try:
-            cited = float(row.get("citacoes_2anos_openalex") or 0)
-        except ValueError:
-            cited = 0.0
-        terms = [t for t, _ in sorted(common.items(), key=lambda x: -x[1])[:6]]
-        if len(common) == 1:
-            sim *= 0.4  # a single shared word is weak evidence ("colonizam" vs "colonial")
-        boost = QUALIS_BOOST.get(row.get("qualis_estrato", ""), 0.0) + min(cited, 3.0) * 0.01
-        score = sim + boost * (len(common) >= 2)  # prestige only breaks ties between real matches
-        out.append({**row, "score": round(score, 4), "similarity": round(sim, 4), "terms": terms})
-    if text.strip() and semantic.enabled():
-        return _hybrid(text, out, k)
-    out.sort(key=lambda r: -r["score"])
-    return [r for r in out if r["similarity"] > 0][:k]
+def find(query: str, k: int = 20) -> list[dict]:
+    """Journals whose name has every word of the query, or whose ISSN it is."""
+    words = re.findall(r"[a-z0-9]+", fold(query))
+    if not words:
+        return []
+    issn = query.strip().upper()
+    hits = [r for r in suggest.index().journals
+            if issn in r["issn"] or all(w in fold(r["name"]) for w in words)]
+    return sorted(hits, key=lambda r: (len(r["name"]), r["name"]))[:k]
 
 
-@lru_cache(maxsize=2)
-def _journal_vectors(model: str):
-    return semantic.embed([_doc(r) for r in load_index()])
+def curated(row: dict) -> dict:
+    """The line of the hand-made index (template, scope, Qualis) for a journal, or {}."""
+    return next((r for r in load_index() if r["id"] == row.get("curated")), {})
 
 
-def _hybrid(text: str, rows: list[dict], k: int) -> list[dict]:
-    """0.8 × meaning (multilingual embeddings) + 0.2 × TF-IDF, both scaled to their best match."""
-    vecs = _journal_vectors(semantic.MODEL)
-    q = semantic.embed([text])[0]
-    by_id = {r["id"]: i for i, r in enumerate(load_index())}
-    sems = {r["id"]: float(vecs[by_id[r["id"]]] @ q) for r in rows}
-    top_sem = max(sems.values()) or 1.0
-    top_tf = max((r["similarity"] for r in rows), default=0.0) or 1.0
+def doaj_status(rows: list[dict]) -> dict[str, dict]:
+    """Ask DOAJ now whether these journals are still free: {id: {"status", "checked"}}. Only their ISSNs are
+    sent. Answers are kept for 30 days; `checked` is the day DOAJ really answered. Raises httpx.HTTPError."""
+    import asyncio
+    from datetime import datetime
+
+    import httpx
+    from latam_oa_mcp import server as mcp
+
+    async def ask() -> dict:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15, connect=5), follow_redirects=True,
+                                     headers={"User-Agent": mcp.USER_AGENT}) as client:
+            return await mcp._diamond_lookup(client, [i for r in rows for i in r["issn"]])
+
+    found = asyncio.run(ask())
+    out = {}
     for r in rows:
-        r["semantic"] = round(sems[r["id"]], 4)
-        boost = QUALIS_BOOST.get(r.get("qualis_estrato", ""), 0.0) * 0.25  # tie-breaker only
-        r["score"] = round(semantic.SEMANTIC_WEIGHT * sems[r["id"]] / top_sem
-                           + (1 - semantic.SEMANTIC_WEIGHT) * r["similarity"] / top_tf + boost, 4)
-    rows.sort(key=lambda r: -r["score"])
-    return rows[:k]
+        answers = [found[i] for i in r["issn"] if i in found]
+        hit = next((a for a in answers if a["journal"]), None)
+        if hit:
+            apc, other = hit["journal"].get("has_apc"), hit["journal"].get("has_other_charges")
+            status = suggest.CHARGES if apc or other else \
+                suggest.DOAJ if apc is False and other is False else suggest.UNCONFIRMED
+        else:  # not in DOAJ: what is left is the journal's own word, when we have it
+            status = suggest.JOURNAL if r["status"] == suggest.JOURNAL else suggest.UNCONFIRMED
+        day = (hit or answers[0])["checked"] if answers else None
+        if status == suggest.JOURNAL or day is None:
+            out[r["id"]] = {"status": status, "checked": r["checked"]}
+        else:
+            out[r["id"]] = {"status": status, "checked": datetime.fromtimestamp(day).date().isoformat()}
+    return out
 
 
 def profile(row: dict) -> dict:
     """What the project stores when a journal is chosen."""
-    return {"id": row["id"], "name": row["journal"], "issn": row["issn"], "area": row["area"],
-            "qualis": row.get("qualis_estrato"), "escopo": row.get("escopo", "")[:800],
-            "evidence": row.get("diamond_evidence_url"), "template_types": row.get("template_types")}
+    own = curated(row)
+    return {"id": row["id"], "name": row["name"], "issn": " / ".join(row["issn"]), "country": row["country"],
+            "languages": row["languages"], "qualis": row.get("qualis"), "status": row["status"],
+            "checked": row["checked"], "evidence": row["evidence"], "url": row["url"],
+            "guidelines": row["guidelines"], "escopo": (own.get("escopo") or "; ".join(row["keywords"]))[:800],
+            "template_types": own.get("template_types")}
 
 
 def template_sources(journal_id: str) -> list[dict]:
-    return templates_map().get(journal_id, [])
+    row = get(journal_id) or {}
+    return templates_map().get(row.get("curated") or journal_id, [])
 
 
 def _template_ok(name: str, status: int, content: bytes) -> bool:

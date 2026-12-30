@@ -1,0 +1,5 @@
+{# status of "free to publish": st = {"status", "checked"} #}
+{% if st.status == 'doaj' %}<span class="badge ok big">✓ {{ t('free_doaj', day=journal_day(st.checked, cfg.lang)) }}</span>
+{% elif st.status == 'journal' %}<span class="badge big">{{ t('free_journal', day=journal_day(st.checked, cfg.lang)) }}</span>
+{% elif st.status == 'charges' %}<span class="badge big charges">✕ {{ t('free_charges', day=journal_day(st.checked, cfg.lang)) }}</span>
+{% else %}<span class="badge warn big">{{ t('free_unconfirmed') }}</span>{% endif %}

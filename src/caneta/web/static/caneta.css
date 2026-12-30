@@ -65,7 +65,8 @@ button:hover { filter: brightness(1.05); }
 .htmx-indicator { display: none; color: var(--muted); } .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
 
 .badge { display: inline-block; font-size: .74rem; padding: 1px 7px; border-radius: 999px; background: rgba(127,127,127,.15); color: var(--ink); white-space: nowrap; }
-.badge.big { font-size: .85rem; padding: 3px 10px; }
+.badge.big { font-size: .85rem; padding: 3px 10px; white-space: normal; }
+.badge.charges { background: rgba(179,38,30,.12); color: var(--err); }
 .badge.ok { background: rgba(46,125,79,.15); color: var(--ok); }
 .badge.st-approved { background: rgba(46,125,79,.18); color: var(--ok); }
 .badge.st-revising, .badge.st-in_review { background: rgba(242,193,78,.25); }

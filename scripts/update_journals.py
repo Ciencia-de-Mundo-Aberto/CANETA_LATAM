@@ -136,6 +136,7 @@ def from_doaj(row: dict, checked: str) -> dict | None:
         "id": ids[0], "issn": ids, "name": row["Journal title"].strip(), "publisher": row["Publisher"].strip(),
         "country": country, "region": region(country), "languages": langs,
         "areas": areas(row.get("LCC Codes", "")),
+        "keywords": [k.strip() for k in row["Keywords"].split(",") if k.strip()][:6],
         "review": row["Review process"].strip(), "weeks": int(weeks) if weeks.isdigit() else None,
         "status": status, "checked": checked, "reviewed": (row.get("Last Full Review Date") or "")[:10],
         "url": https(row["Journal URL"]), "guidelines": https(row["URL for journal's instructions for authors"]),
@@ -155,13 +156,13 @@ def merge_curated(journals: list[dict], curated: list[dict]) -> list[dict]:
     out = list(journals)
     for c in curated:
         ids = issns(c["issn"])
-        text = " ".join([c["journal"], c["temas_principais"], c["escopo"], c["subarea"]])
+        topics = " ".join([c["journal"], c["temas_principais"], c["subarea"]])
         extra = {"curated": f"{c['area']}/{c['pasta']}", "qualis": c["qualis_estrato"],
                  "qualis_years": c["qualis_quadrienio"], "qualis_area": c["qualis_area_mae"]}
         found = next((by_issn[i] for i in ids if i in by_issn), None)
         if found:
             found.update(extra)
-            found["_text"] += " " + text
+            found["_text"] += " " + topics  # the scope repeats "open access, free, peer review" too much
             continue
         name = {"BR": "Brazil", "CO": "Colombia", "ES": "Spain"}.get(c["country"], c["country"])
         country = COUNTRIES[name]
@@ -170,10 +171,11 @@ def merge_curated(journals: list[dict], curated: list[dict]) -> list[dict]:
         gone = "doaj.org" in evidence
         out.append({
             "id": ids[0], "issn": ids, "name": c["journal"], "publisher": c["publisher"], "country": country,
-            "region": region(country), "languages": [], "areas": [], "review": "", "weeks": None,
+            "region": region(country), "languages": [], "areas": [],
+            "keywords": [k.strip() for k in c["temas_principais"].split(";") if k.strip()][:6], "review": "", "weeks": None,
             "status": suggest.UNCONFIRMED if gone else suggest.JOURNAL, "checked": CURATED_DATE, "reviewed": "",
             "url": "", "guidelines": "", "evidence": f"https://doaj.org/toc/{ids[0]}" if gone else evidence,
-            **extra, "_text": text})
+            **extra, "_text": f"{topics} {c['escopo']}"})
     return out
 
 
@@ -238,8 +240,8 @@ def build(csv_text: str | None, checked: str, articles: dict[str, list[dict]] | 
     seen: set[str] = set()
     for row in read_csv(csv_text) if csv_text else []:
         j = from_doaj(row, checked)
-        if not j or seen & set(j["issn"]):
-            continue
+        if not j or seen & set(j["issn"]) or j["status"] == suggest.UNCONFIRMED:
+            continue  # DOAJ does not say whether it charges: not enough to call it free
         seen |= set(j["issn"])
         (charging if j["status"] == suggest.CHARGES else journals).append(j)
     curated = curated_rows()
@@ -250,7 +252,7 @@ def build(csv_text: str | None, checked: str, articles: dict[str, list[dict]] | 
     journals.sort(key=lambda j: j["id"])
     articles = articles or {}
     vocab, idf = build_profiles(journals, articles, **kw)
-    free = [j for j in journals if j["status"] != suggest.CHARGES]
+    free = [j for j in journals if j["status"] in (suggest.DOAJ, suggest.JOURNAL)]
     return {
         "meta": {
             "source": "DOAJ, https://doaj.org/csv" if csv_text else "índice próprio da CANETA",
