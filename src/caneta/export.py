@@ -112,6 +112,15 @@ CAPTION_TEXT = r"(?:[^\[\]]|\[[^\[\]]*\])*"  # a caption may hold [@citations]
 IMAGE_ID = re.compile(rf"!\[{CAPTION_TEXT}\]\([^)]*\)\{{[^}}]*#(fig:[^\s}}]+)")
 IMAGE = re.compile(rf"!\[({CAPTION_TEXT})\]\(([^)]*)\)\{{([^}}]*#fig:[^}}]*)\}}")
 
+# Windows vector images, common in Word files: Word shows them, TeX engines stop with an error
+WORD_ONLY_IMAGE = re.compile(rf"!\[({CAPTION_TEXT})\]\(([^)\s]+\.(?:emf|wmf))\)(?:\{{[^}}]*\}})?", re.I)
+
+
+def _without_word_only_images(md: str) -> str:
+    return WORD_ONLY_IMAGE.sub(
+        lambda m: f"**[FIGURA NÃO CONVERTIDA: {m.group(1) or Path(m.group(2)).name} — imagem do Word em formato "
+                  f"{Path(m.group(2)).suffix[1:].upper()}, que o PDF não aceita. Salve-a como PNG.]**", md)
+
 
 def _norm_title(t: str) -> str:
     return re.sub(r"\W+", " ", t).strip().lower()
@@ -529,7 +538,7 @@ def export(project: Project, fmt: str, only_approved: bool = False) -> Path:
         if not engine:
             raise ExportError("nenhum motor TeX encontrado (instale o tectonic) — exporte em .docx")
         target = base.with_suffix(".pdf")
-        pypandoc.convert_text(md, "pdf", format="markdown", outputfile=str(target),
+        pypandoc.convert_text(_without_word_only_images(md), "pdf", format="markdown", outputfile=str(target),
                               extra_args=cite_args + layout + [f"--pdf-engine={engine}"])
         return target
     raise ExportError(f"formato desconhecido: {fmt}")

@@ -69,8 +69,9 @@ def _flat(value) -> str:
 
 
 def to_markdown(path: Path, fig_dir: Path | None = None, log=None) -> tuple[dict, str]:
-    """(metadata: title/author/abstract, markdown body). For LaTeX, figures drawn with TikZ are first
-    turned into images in fig_dir (see latex_figures), since pandoc would drop them."""
+    """(metadata: title/author/abstract, markdown body). fig_dir gets the images: the ones inside a Word,
+    ODT or RTF file, and the LaTeX figures drawn with TikZ, which are first turned into images (see
+    latex_figures), since pandoc would drop them."""
     fmt = FORMATS.get(path.suffix.lower())
     if not fmt:
         raise ImportError_(f"formato não suportado: {path.suffix} (use .docx, .odt, .tex, .md ou um .zip LaTeX)")
@@ -85,13 +86,19 @@ def to_markdown(path: Path, fig_dir: Path | None = None, log=None) -> tuple[dict
         prepared = path.parent / f"_caneta_{path.stem}.tex"  # next to the original: relative images still resolve
         prepared.write_text(tex, encoding="utf-8")
         source = prepared
+    args, cwd = ["--wrap=none", "--standalone"], path.parent  # so \input{chapter} resolves next to the main file
+    embedded = fmt != "latex" and fig_dir is not None
+    if embedded:  # pandoc writes the final link (figures/media/image1.png): editing it later would shift table columns
+        args, cwd = args + ["--extract-media=figures"], fig_dir
     try:
-        out = pypandoc.convert_file(str(source), MD_OUT, format=fmt, extra_args=["--wrap=none", "--standalone"],
-                                    cworkdir=str(path.parent))  # so \input{chapter} resolves next to the main file
+        out = pypandoc.convert_file(str(source.resolve()), MD_OUT, format=fmt, extra_args=args, cworkdir=str(cwd))
     finally:
         if prepared is not None:
             prepared.unlink(missing_ok=True)
     meta, body = _split_front_matter(out.replace("\r\n", "\n"))
+    if embedded and (fig_dir / "figures").is_dir():
+        shutil.copytree(fig_dir / "figures", fig_dir, dirs_exist_ok=True)
+        shutil.rmtree(fig_dir / "figures")
     body = PANDOC_REF.sub(lambda m: f"\\{m.group(1)}{{{m.group(2)}}}", body)
     if tex:
         from .export import label_tables
@@ -172,15 +179,13 @@ def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) ->
             source = path
             bibs = sorted(p for p in path.parent.glob("*.bib")) if path.suffix.lower() == ".tex" else []
         meta, md = to_markdown(source, fig_dir)
-        figures = sorted(fig_dir.glob("*.png"))
+        figures = sorted(p.relative_to(fig_dir).as_posix() for p in fig_dir.rglob("*") if p.is_file())
         md = md.replace(fig_dir.resolve().as_posix() + "/", "figures/")  # images live in <project>/figures
         doc_title, parts = split(md)
         name = title or _flat(meta.get("title")) or doc_title or path.stem
         proj = store.create(name, lang=lang, mode="A", structure="empty")
         if figures:
-            (proj.path / "figures").mkdir(exist_ok=True)
-            for png in figures:
-                shutil.copy2(png, proj.path / "figures" / png.name)
+            shutil.copytree(fig_dir, proj.path / "figures", dirs_exist_ok=True)
         names = meta.get("author")
         people = [_flat(a) for a in (names if isinstance(names, list) else [names])] if names else []
         if source.suffix.lower() == ".tex":  # LaTeX also says affiliations, e-mails and ORCID iDs
@@ -203,7 +208,7 @@ def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) ->
         if staging is not None:
             shutil.copytree(staging, proj.path / "material" / "latex-source", dirs_exist_ok=True)
         proj.log("article_imported", source=path.name, sections=len(proj.sections), references=len(added),
-                 main_tex=source.name if staging else None, figures=[p.name for p in figures])
+                 main_tex=source.name if staging else None, figures=figures)
         return proj
     finally:
         if staging is not None:

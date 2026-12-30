@@ -1,4 +1,7 @@
+import re
+import struct
 import zipfile
+import zlib
 
 import pytest
 
@@ -45,6 +48,38 @@ def test_import_docx_via_pandoc(tmp_path):
     pypandoc.convert_text(ARTICLE_MD, "docx", format="markdown", outputfile=str(docx))
     proj = manuscript_import.import_article(docx)
     assert [s.kind for s in proj.sections if s.kind != "abstract"][:3] == ["intro", "methods", "results"]
+
+
+def _png(path, rgb=b"\xff\0\0"):
+    raw = b"".join(b"\0" + rgb * 8 for _ in range(8))
+    chunks = [(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)), (b"IDAT", zlib.compress(raw)), (b"IEND", b"")]
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"".join(
+        struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d)) for t, d in chunks))
+
+
+@pytest.mark.parametrize("fmt", ["docx", "odt", "rtf"])
+def test_import_keeps_the_images_of_the_document(tmp_path, fmt):
+    import pypandoc
+
+    _png(tmp_path / "mapa.png")
+    _png(tmp_path / "foto.png", b"\0\xff\0")
+    source = tmp_path / f"artigo.{fmt}"
+    pypandoc.convert_text(
+        "# Introdução\n\n![Mapa da área](mapa.png)\n\n| a | b |\n|---|---|\n| ![](foto.png) | célula |\n\n# Métodos\n\nTexto.\n",
+        fmt, format="markdown", outputfile=str(source), extra_args=["--standalone", f"--resource-path={tmp_path}"])
+    proj = manuscript_import.import_article(source)
+    intro = proj.read_section(proj.sections[0].id)
+    links = re.findall(r"\]\((figures/[^)]+)\)", intro)
+    assert len(links) == 2 and all((proj.path / link).is_file() for link in links)
+    with zipfile.ZipFile(export.export(proj, "docx")) as z:  # and they are in the exported Word file
+        assert sum(n.startswith("word/media/") for n in z.namelist()) == 2
+    other = checkpoint.import_(checkpoint.export(proj, tmp_path / "x.caneta"))
+    assert all((other.path / link).is_file() for link in links)
+
+
+def test_pdf_says_which_word_only_images_are_missing():
+    md = export._without_word_only_images('![Curva](figures/media/image1.emf){width="2in"} e ![Mapa](figures/media/image2.png)')
+    assert "FIGURA NÃO CONVERTIDA: Curva" in md and ".emf" not in md and "![Mapa](figures/media/image2.png)" in md
 
 
 def test_checkpoint_roundtrip_and_tamper_detection(tmp_path, sample_refs):
