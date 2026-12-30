@@ -15,8 +15,9 @@ from .sections import fold
 
 GAP_MARK = "[LACUNA: evidência necessária]"
 UNVERIFIED_MARK = "[NÃO VERIFICADO]"
-PLACEHOLDER = re.compile(r"\bTODO\b|\bTBD\b|\bXX+\b|\[citation needed\]|\[LACUNA[^\]]*\]|\[NÃO VERIFICADO\]",
-                         re.IGNORECASE)
+# TODO only in capitals: "todo" is an ordinary word in Portuguese and Spanish. XXX, not XX: "século XX".
+PLACEHOLDER = re.compile(r"\bTODO\b|\bTBD\b|\bX{3,}\b|(?i:\[citation needed\]|\[LACUNA[^\]]*\]|\[NÃO VERIFICADO\]|"
+                         r"\[(?:inserir|incluir|completar|conferir|insertar|añadir|insert|add)\b[^\[\]]*\])")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 TERMINAL = (".", "!", "?", ":", ")", "]", '"', "”", "»", "*", "`", "$")
 # Sentences that assert evidence and therefore need support (pt/es/en).
@@ -188,6 +189,7 @@ def citations_preserved(before: str, after: str) -> list[str]:
 
 # ------------------------------------------------------------------ structural checks (from paper-maker)
 def ends_mid_sentence(body: str) -> bool:
+    body = without_keywords(body)  # "Palavras-chave: a; b; c" ends an abstract without a full stop
     blocks = [b.strip() for b in re.split(r"\n\s*\n", body.strip()) if b.strip()]
     block = blocks[-1] if blocks else ""
     first = block.splitlines()[0].lstrip() if block else ""
@@ -220,8 +222,9 @@ def sentences(text: str) -> list[str]:
     return out
 
 
-def unsupported_claims(text: str, material_text: str = "") -> list[str]:
-    """Rule 3: sentences asserting evidence (claim words or numbers) without any citation.
+def unsupported_claims(text: str, material_text: str = "", numbers: bool = True) -> list[str]:
+    """Rule 3: sentences asserting evidence (claim words or, with `numbers`, percentages and comparisons) without
+    any citation.
 
     Numbers that also appear in the author's own material count as supported (their results)."""
     out = []
@@ -232,9 +235,18 @@ def unsupported_claims(text: str, material_text: str = "") -> list[str]:
         has_claim = bool(CLAIM.search(s))
         nums = [n.strip() for n in NUMBER.findall(s) if len(n.strip()) > 1]
         own = nums and all(number_values(n) & mine for n in nums)
-        if has_claim or (nums and not own and re.search(r"%|\b(vezes|times|mais|menos|more|less)\b", s)):
+        if has_claim or (numbers and nums and not own and re.search(r"%|\b(vezes|times|mais|menos|more|less)\b", s)):
             out.append(s)
     return out
+
+
+def _shown(items: list[str], limit: int = 8) -> list[tuple[str, int]]:
+    """The first ones, each with how many stay out of the list: said in the last one, never left out in silence."""
+    return [(s, len(items) - limit if n == limit and len(items) > limit else 0) for n, s in enumerate(items[:limit], 1)]
+
+
+def _more(n: int) -> str:
+    return " " + tr("check_more", n=n) if n else ""
 
 
 def check_section(text: str, kind: str, known_keys: set[str], material_text: str = "",
@@ -245,15 +257,16 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
     for key in sorted(set(cited_keys(text)) - known_keys):
         out.append(finding("1", f"@{key}", tr("check_unknown", key=key), "alta",
                            "Erro", tr("check_unknown_do")))
-    for s in [s for s in sentences(text) if loose_citations(s)][:8]:
+    for s, more in _shown([s for s in sentences(text) if loose_citations(s)]):
         cites = loose_citations(s)
         ties = [(c, project_keys(c, refs or [])) for c in cites]
         hints = [f"{c}: use [{'; '.join('@' + k for k in keys)}]" for c, keys in ties if keys]
-        out.append(finding("11", s[:160], tr("check_loose", cites="; ".join(cites)), "média", "Erro",
+        out.append(finding("11", s[:160], tr("check_loose", cites="; ".join(cites)) + _more(more), "média", "Erro",
                            "; ".join(hints) or tr("check_loose_do")))
     if kind in ("intro", "discussion", "results") or intro_or_discussion:
-        for s in unsupported_claims(text, material_text)[:8]:
-            out.append(finding("3", s[:160], tr("check_claim"),
+        # the percentages of a results section are what the author found: they need no source
+        for s, more in _shown(unsupported_claims(text, material_text, numbers=kind != "results")):
+            out.append(finding("3", s[:160], tr("check_claim") + _more(more),
                                "média", "Evidência insuficiente",
                                tr("check_claim_do")))
     for m in PLACEHOLDER.finditer(text):

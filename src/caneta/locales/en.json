@@ -230,6 +230,7 @@
  "check_claim_do": "Cite a source found through the search or mark it as a gap.",
  "check_pending": "Something pending in the text.",
  "check_pending_do": "Settle it before you submit.",
+ "check_more": "There are {n} more passages like this in the section, not listed here.",
  "check_cut": "The section seems to end in the middle of a sentence.",
  "check_heading": "A heading with nothing under it.",
  "check_limit": "{n} words; the journal's limit is {limit}.",

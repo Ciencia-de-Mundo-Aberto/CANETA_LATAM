@@ -230,6 +230,7 @@
  "check_claim_do": "Cita una fuente encontrada por la búsqueda o márcala como laguna.",
  "check_pending": "Pendiente en el texto.",
  "check_pending_do": "Resuélvelo antes de enviar.",
+ "check_more": "Hay {n} pasaje(s) más como este en la sección, fuera de esta lista.",
  "check_cut": "La sección parece terminar en medio de una frase.",
  "check_heading": "Título sin contenido.",
  "check_limit": "{n} palabras; el límite de la revista es {limit}.",

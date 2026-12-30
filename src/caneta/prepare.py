@@ -22,6 +22,8 @@ COMMON = {"pt": "o os as um uma de do da dos das em no na nos nas que com para p
           "es": "el la los las un una de del en que con para por fue fueron al mas no son entre y se lo sus",
           "en": "the of and in to a with for was were that by on is are this from we an as between"}
 KEYWORDS_LINE = re.compile(rf"^[\W_]*{KEYWORD}[\W_]*?[:.—–-][*_\s]*(.+)$", re.I | re.M)
+REFERENCE_LIST = re.compile(r"(?:\d+[.)]?\s+)?(?:referencias?(?: bibliograficas)?|references|bibliografia|bibliography|"
+                            r"obras citadas|works cited)\W*")  # a list typed in Word comes as a section
 ORDER = {"todo": 0, "check": 1, "info": 2, "ok": 3}
 STATEMENT_TITLES = {**STATEMENTS, "ethics": rf"{STATEMENTS['ethics']}|\b(?:etica|ethics)\b"}
 SUPPORT = r"|\b(?:cnpq|capes|fapesp|fape\w{1,3}|faperj|finep|conicet|anid|conacyt|conahcyt|minciencias|bolsas?|becas?|grants?)\b"
@@ -141,11 +143,12 @@ def checklist(project: Project) -> list[dict]:
     if empty:
         add("empty", "todo", "prep_list", f"/s/{empty[0].id}", what=", ".join(s.title for s in empty))
     body = [texts[s.id] for s in project.sections if s.kind != "abstract"]
+    counted = [texts[s.id] for s in project.sections if not REFERENCE_LIST.fullmatch(fold(s.title).strip())]
     if limits.get("total_chars") and not limits.get("total_words"):
-        against("total", len(" ".join(grounding.plain("\n".join(texts.values())).split())), None, limits["total_chars"],
+        against("total", len(" ".join(grounding.plain("\n".join(counted)).split())), None, limits["total_chars"],
                 "", "unit_chars")
     else:
-        against("total", sum(grounding.count_words(t) for t in texts.values()), None, limits.get("total_words"), "",
+        against("total", sum(grounding.count_words(t) for t in counted), None, limits.get("total_words"), "",
                 "unit_words")
     pending = [(s, m.group(0)) for s in project.sections for m in grounding.PLACEHOLDER.finditer(texts[s.id])]
     if pending:
@@ -204,7 +207,9 @@ def checklist(project: Project) -> list[dict]:
         if not required and name not in ("funding", "conflict"):
             continue
         words = STATEMENT_TITLES[name] + (SUPPORT if name == "funding" else "")
-        where = next((s for s in project.sections if re.search(words, fold(f"{s.title}\n{texts[s.id]}"))), None)
+        # a section with that name says it; only then a mention somewhere in the text
+        where = next((s for s in project.sections if re.search(words, fold(s.title)) and texts[s.id].strip()), None) or \
+            next((s for s in project.sections if re.search(words, fold(texts[s.id]))), None)
         if where:
             add(name, "check", "prep_statement_found", f"/s/{where.id}", what=where.title)
         else:

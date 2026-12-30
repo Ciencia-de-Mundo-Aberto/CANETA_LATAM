@@ -230,6 +230,7 @@
  "check_claim_do": "Cite uma fonte encontrada pela busca ou marque como lacuna.",
  "check_pending": "Pendência no texto.",
  "check_pending_do": "Resolva antes de submeter.",
+ "check_more": "Há mais {n} trecho(s) assim nesta seção, fora desta lista.",
  "check_cut": "A seção parece terminar no meio de uma frase.",
  "check_heading": "Título sem conteúdo.",
  "check_limit": "{n} palavras; o limite da revista é {limit}.",

@@ -242,6 +242,7 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
                 findings += kept
 
     groups = make_groups(findings, number)
+    _keep_rejections(project, section_id, number, groups)
     data = {"round": number, "section": section_id, "created_at": now(), "provider": provider.name,
             "model": provider.model, "verdicts": verdicts, "errors": errors, "screened": screened,
             "citations": checked, "groups": groups,
@@ -251,6 +252,20 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
         project.set_state(section_id, "revising")
     project.log("review_round", section=section_id, round=number, groups=len(groups), errors=list(errors))
     return data
+
+
+def _keep_rejections(project: Project, section_id: str, number: int, groups: list[dict]) -> None:
+    """What the author rejected in the round before, with a reason, does not come back as open when the automatic
+    check says the same thing about the same passage."""
+    before = rounds(project, section_id)
+    if not before or before[-1] >= number:
+        return
+    said = {(norm(g["excerpt"]), g["descricao"]): g.get("decision") for g in load_round(project, section_id, before[-1])["groups"]
+            if g["state"] == REJECTED and g.get("roles") == ["fundamentacao"]}
+    for g in groups:
+        key = (norm(g["excerpt"]), g["descricao"])
+        if g.get("roles") == ["fundamentacao"] and key in said:
+            g["state"], g["decision"] = REJECTED, said[key]
 
 
 def _word_limit(project: Project, kind: str) -> int | None:
@@ -263,7 +278,10 @@ def material_text(project: Project, limit: int = 400_000) -> str:
     """Plain text of the author's material (md/txt/csv/converted PDFs) for 'own results' checks."""
     out, total = [], 0
     folder = project.path / "material"
+    source = folder / "latex-source"  # the article itself, kept by the import: it cannot support its own claims
     for p in sorted(folder.rglob("*")) if folder.is_dir() else []:
+        if source in p.parents:
+            continue
         if p.is_file() and p.suffix.lower() in (".md", ".txt", ".csv", ".tex"):
             try:
                 chunk = p.read_text(encoding="utf-8", errors="replace")
