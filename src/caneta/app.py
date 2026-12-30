@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import secrets
 import shutil
 import tempfile
@@ -206,7 +207,10 @@ def create_app(token: str | None = None) -> FastAPI:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "in.caneta"
             path.write_bytes(await file.read())
-            proj = checkpoint.import_(path)
+            try:
+                proj = checkpoint.import_(path)
+            except checkpoint.CheckpointError as exc:
+                return HTMLResponse(f"<p class='error'>{html.escape(str(exc))}</p>", status_code=400)
         return to(f"/p/{proj.slug}")
 
     @app.get("/p/{slug}")

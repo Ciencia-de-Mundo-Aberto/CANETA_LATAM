@@ -31,6 +31,8 @@ from . import config
 from .sections import IMRAD, KINDS, STATES, StateError, guess_kind, slugify
 
 PROJECT_FILE = "project.yaml"
+SECTION_ID = re.compile(r"[A-Za-z0-9_-]+")  # also a folder name in history/ and reviews/
+SECTION_FILE = re.compile(r"sections/[^/\\:\x00]+\.md")
 _LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_GUARD = threading.Lock()
 _MISSING = object()
@@ -102,6 +104,11 @@ class Project:
         data = yaml.safe_load((self.path / PROJECT_FILE).read_text(encoding="utf-8")) or {}
         if not isinstance(data, dict) or "title" not in data:
             raise ProjectError(f"invalid {PROJECT_FILE} in {self.path}")
+        for s in data.get("sections") or []:  # a project may come from someone else: sections stay in its folder
+            if not (isinstance(s, dict) and SECTION_ID.fullmatch(str(s.get("id") or ""))
+                    and SECTION_FILE.fullmatch(str(s.get("file") or ""))
+                    and self.path.resolve() in (self.path / s["file"]).resolve().parents):
+                raise ProjectError(f"invalid section in {PROJECT_FILE}")
         return data
 
     def _sync(self) -> None:

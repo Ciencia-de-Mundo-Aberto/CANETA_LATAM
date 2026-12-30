@@ -1,9 +1,12 @@
+import hashlib
+import json
 import re
 import struct
 import zipfile
 import zlib
 
 import pytest
+import yaml
 
 from caneta import checkpoint, discovery, export, ingest, journals, manuscript_import
 from caneta import project as store
@@ -104,10 +107,57 @@ def test_checkpoint_roundtrip_and_tamper_detection(tmp_path, sample_refs):
         checkpoint.import_(bad)
 
 
-def test_malicious_zip_is_rejected(tmp_path):
+def _with_section(checkpoint_file, dest, **fields):
+    """The same checkpoint with the first section's entry changed and a matching manifest."""
+    with zipfile.ZipFile(checkpoint_file) as z:
+        members = {n: z.read(n) for n in z.namelist()}
+    data = yaml.safe_load(members["project/project.yaml"])
+    data["sections"][0].update(fields)
+    members["project/project.yaml"] = yaml.safe_dump(data).encode()
+    manifest = json.loads(members[checkpoint.MANIFEST])
+    manifest["files"]["project.yaml"] = hashlib.sha256(members["project/project.yaml"]).hexdigest()
+    members[checkpoint.MANIFEST] = json.dumps(manifest).encode()
+    with zipfile.ZipFile(dest, "w") as z:
+        for name, content in members.items():
+            z.writestr(name, content)
+    return dest
+
+
+@pytest.mark.parametrize("fields", [
+    {"file": "../outro.md"}, {"file": "sections/../../outro.md"}, {"file": "sections\\..\\outro.md"}, {"file": "/outro.md"},
+    {"file": "C:/outro.md"}, {"file": "project.yaml"}, {"file": None}, {"id": "../outro"}, {"id": ""}])
+def test_checkpoint_sections_must_stay_in_the_project(tmp_path, fields):
+    good = checkpoint.export(store.create("Recebido"), tmp_path / "x.caneta")
+    before = {p.slug for p in store.list_projects()}
+    with pytest.raises(checkpoint.CheckpointError):
+        checkpoint.import_(_with_section(good, tmp_path / "y.caneta", **fields))
+    assert {p.name for p in store.projects_root().iterdir()} == before  # nothing is left behind
+
+
+def test_project_already_on_disk_with_a_foreign_section_does_not_open():
+    proj = store.create("Já importado")
+    proj.data["sections"][0]["file"] = "../outro.md"
+    (proj.path / store.PROJECT_FILE).write_text(yaml.safe_dump(proj.data), encoding="utf-8")
+    with pytest.raises(store.ProjectError):
+        store.load(proj.slug)
+    assert store.list_projects() == []
+
+
+def test_fulltext_is_only_read_from_the_project(tmp_path):
+    proj = store.create("Texto completo")
+    outside = tmp_path / "outro.md"
+    outside.write_text("# Full text\n\nconteúdo de fora", encoding="utf-8")
+    inside = proj.path / "okf" / "a.md"
+    inside.write_text("# Full text\n\nconteúdo do projeto", encoding="utf-8")
+    assert discovery.read_fulltext(proj, {"id": "a", "caneta": {"okf_path": str(outside)}}) == ""
+    assert discovery.read_fulltext(proj, {"id": "a", "caneta": {"okf_path": "okf/a.md"}}) == "conteúdo do projeto"
+
+
+@pytest.mark.parametrize("name", ["../../escape.txt", "pasta/D:/escape.txt"])
+def test_malicious_zip_is_rejected(tmp_path, name):
     evil = tmp_path / "evil.zip"
     with zipfile.ZipFile(evil, "w") as z:
-        z.writestr("../../escape.txt", "x")
+        z.writestr(name, "x")
     with pytest.raises(ingest.IngestError):
         ingest.extract_zip(evil, tmp_path / "out")
 

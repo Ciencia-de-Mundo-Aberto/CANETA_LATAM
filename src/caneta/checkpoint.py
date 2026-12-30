@@ -12,6 +12,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import yaml
+
 from . import __version__
 from . import project as store
 from .ingest import IngestError, extract_zip
@@ -74,6 +76,10 @@ def import_(src: Path, root: Path | None = None) -> store.Project:
                 raise CheckpointError(f"arquivo corrompido ou ausente no checkpoint: {rel}")
         if not (base / store.PROJECT_FILE).is_file():
             raise CheckpointError("o checkpoint não contém um projeto")
+        try:
+            store.Project(base)  # refuse an invalid project before it reaches the author's folder
+        except (store.ProjectError, yaml.YAMLError, UnicodeDecodeError) as exc:
+            raise CheckpointError("o projeto dentro do checkpoint é inválido") from exc
         root = Path(root) if root else store.projects_root()
         slug = store._free_slug(root, manifest.get("title") or "manuscrito")
         shutil.move(str(base), str(root / slug))

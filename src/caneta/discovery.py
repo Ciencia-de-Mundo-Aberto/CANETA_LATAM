@@ -128,7 +128,7 @@ def _okf_file(project: Project, ref: dict) -> Path | None:
     if meta.get("okf_path"):
         p = Path(str(meta["okf_path"]).replace("\\", "/"))  # older projects stored Windows separators
         p = p if p.is_absolute() else project.path / p
-        if p.is_file():
+        if p.is_file() and _inside(str(p), project.path):
             return p
     doi = ref.get("DOI")
     if doi:

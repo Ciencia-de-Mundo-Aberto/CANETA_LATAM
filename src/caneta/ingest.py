@@ -30,7 +30,7 @@ class IngestError(Exception):
 
 def safe_member(name: str) -> PurePosixPath:
     posix = PurePosixPath(name.replace("\\", "/"))
-    if posix.is_absolute() or ".." in posix.parts or (posix.parts and re.match(r"^[A-Za-z]:", posix.parts[0])):
+    if posix.is_absolute() or ".." in posix.parts or any(re.match(r"[A-Za-z]:", part) for part in posix.parts):
         raise IngestError(f"entrada insegura no zip: {name!r}")
     return posix
 

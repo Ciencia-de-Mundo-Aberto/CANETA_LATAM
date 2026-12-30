@@ -107,6 +107,11 @@ def test_search_flow_with_stubbed_mcp(client, monkeypatch):
     assert store.load(slug).references()[0]["id"] == "mendonca2022hydroids"
 
 
+def test_refused_checkpoint_says_why(client):
+    r = client.post("/projects/checkpoint", files={"file": ("x.caneta", b"nada")})
+    assert r.status_code == 400 and "zip" in r.text
+
+
 def test_one_task_per_section_and_stale_findings(client, fake, monkeypatch):
     import threading
 
