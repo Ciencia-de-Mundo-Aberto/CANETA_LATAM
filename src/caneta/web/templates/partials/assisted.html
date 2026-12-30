@@ -1,11 +1,27 @@
-<h2 id="assistido">6. {{ t('assisted_title') }}</h2>
+<section id="assistido">
+<h2>6. {{ t('assisted_title') }}</h2>
 <div class="card">
   <p>{{ t('assisted_desc') }}</p>
   {% if cfg.assisted %}
     <p><span class="badge warn">{{ t('assisted_on') }}</span></p>
+    <p class="small">{{ t('assisted_journals') }}</p>
     <button class="ghost small" hx-post="/setup/assisted">{{ t('turn_off') }}</button>
+  {% elif asking %}
+    <div class="notice warn" role="alert">
+      <p><strong>{{ t('assisted_before') }}</strong></p>
+      <ul>
+        <li>{{ t('assisted_writes') }}</li>
+        <li>{{ t('assisted_marked') }}</li>
+        <li>{{ t('assisted_journals') }}</li>
+      </ul>
+      <div class="row">
+        <button hx-post="/setup/assisted" hx-vals='{"on": "1", "confirmed": "1"}'>{{ t('assisted_confirm') }}</button>
+        <button class="primary" hx-post="/setup/assisted">{{ t('assisted_keep_off') }}</button>
+      </div>
+    </div>
   {% else %}
     <p><span class="badge ok">{{ t('assisted_off') }}</span></p>
-    <button hx-post="/setup/assisted" hx-vals='{"on": "1"}'>{{ t('turn_on') }}</button>
+    <button hx-post="/setup/assisted" hx-vals='{"on": "1"}' hx-target="#assistido" hx-swap="outerHTML">{{ t('turn_on') }}</button>
   {% endif %}
 </div>
+</section>

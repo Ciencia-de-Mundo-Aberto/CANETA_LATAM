@@ -143,11 +143,14 @@ def create_app(token: str | None = None) -> FastAPI:
         return to("/setup?off=semantic#recursos")
 
     @app.post("/setup/assisted")
-    def setup_assisted(on: str = Form("")):
+    def setup_assisted(request: Request, on: str = Form(""), confirmed: str = Form("")):
+        if on and not confirmed:  # first what it means: the mode is still off
+            return render(request, "partials/assisted.html", asking=True)
         cfg = config.load()
         cfg.assisted = bool(on)
         config.save(cfg)
-        return to(f"/setup?assistido={'on' if on else 'off'}#assistido")
+        # the number makes the browser load the page again instead of only jumping to #assistido
+        return to(f"/setup?assistido={secrets.token_hex(2)}#assistido")
 
     @app.get("/setup", response_class=HTMLResponse)
     def setup(request: Request):

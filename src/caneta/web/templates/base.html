@@ -28,6 +28,7 @@
       <a href="/setup" title="{{ t('nav_settings') }}">⚙ {{ PROVIDERS.get(cfg.provider, {}).get('label', cfg.provider) }}</a>
     </nav>
   </header>
+  {% if cfg.assisted %}<p class="assisted-on" role="status">✍️ {{ t('assisted_reminder') }} <a href="/setup#assistido">{{ t('nav_settings') }}</a></p>{% endif %}
   <main>{% block body %}{% endblock %}</main>
   <footer>CANETA {{ version }} · AGPL-3.0 · <a href="/sobre#manifesto">{{ t('manifesto') }}</a> · {{ t('footer_sources') }}</footer>
   <script src="/static/caneta.js?v={{ asset_v }}"></script>
