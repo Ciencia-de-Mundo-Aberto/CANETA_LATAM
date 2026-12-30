@@ -24,6 +24,13 @@
   </aside>
 
   <section class="editor-col">
+    {% if proj.data.get('import_report') %}
+    <div class="notice warn" id="import-report">
+      <p><strong>{{ t('import_lost') }}</strong></p>
+      <ul>{% for kind, n in proj.data.import_report.items() %}<li>{{ t('import_lost_' ~ kind, n=n) }}</li>{% endfor %}</ul>
+      <button class="small ghost" hx-post="/p/{{ proj.slug }}/import-report/dismiss" hx-target="#import-report" hx-swap="outerHTML">{{ t('understood') }}</button>
+    </div>
+    {% endif %}
     <div class="sec-head">
       <form class="inline" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/meta" hx-trigger="change">
         <input class="sec-title" name="title" value="{{ sec.title }}">

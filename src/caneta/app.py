@@ -229,6 +229,13 @@ def create_app(token: str | None = None) -> FastAPI:
                 return refused(exc)
         return to(f"/p/{proj.slug}")
 
+    @app.post("/p/{slug}/import-report/dismiss", response_class=HTMLResponse)
+    def import_report_dismiss(slug: str):
+        proj = store.load(slug)
+        proj.data["import_report"] = None
+        proj.save()
+        return HTMLResponse("")
+
     @app.get("/p/{slug}")
     def project_open(slug: str):
         proj = store.load(slug)

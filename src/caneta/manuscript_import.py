@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from . import authors, ingest, latex_figures, references
+from . import authors, import_report, ingest, latex_figures, references
 from . import project as store
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -204,11 +204,15 @@ def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) ->
                                  "abstract" if len(body) < 3000 else None, body + "\n")
             else:
                 proj.add_section(part.title, None, part.body + "\n", label=part.label)
-        added = _import_bibs(proj, bibs)
+        added, broken = _import_bibs(proj, bibs)
+        report = import_report.lost(source) | ({"bibs": len(broken)} if broken else {})
+        if report:  # shown until the author dismisses it
+            proj.data["import_report"] = report
+            proj.save()
         if staging is not None:
             shutil.copytree(staging, proj.path / "material" / "latex-source", dirs_exist_ok=True)
         proj.log("article_imported", source=path.name, sections=len(proj.sections), references=len(added),
-                 main_tex=source.name if staging else None, figures=figures)
+                 main_tex=source.name if staging else None, figures=figures, lost=report)
         return proj
     finally:
         if staging is not None:
@@ -216,13 +220,16 @@ def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) ->
         shutil.rmtree(fig_dir, ignore_errors=True)
 
 
-def _import_bibs(proj: store.Project, bibs: list[Path]) -> list[str]:
+def _import_bibs(proj: store.Project, bibs: list[Path]) -> tuple[list[str], list[str]]:
+    """(keys added, names of the .bib files that could not be read)."""
     keys: list[str] = []
+    broken: list[str] = []
     for bib in bibs:
         try:
             refs, new = references.add(proj.references(), references.import_bibtex(bib))
         except Exception:  # noqa: BLE001 - a broken .bib must not stop the import
+            broken.append(bib.name)
             continue
         proj.save_references(refs)
         keys += new
-    return keys
+    return keys, broken
