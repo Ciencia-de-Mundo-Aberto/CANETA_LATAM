@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import references, semantic
 from .project import Project
+from .sections import fold
 
 _LOCK = threading.Lock()  # the MCP module keeps its output folder in a global
 
@@ -31,6 +32,34 @@ def _mcp():
 
 def _run(coro):
     return asyncio.run(coro)
+
+
+# words of any title: searching for them only narrows the result
+GENERIC = set("""analise analises avaliacao avaliacoes estudo estudos caso efeito efeitos uso usos influencia sobre entre
+    durante partir meio nova novo novas novos abordagem proposta aplicacao desenvolvimento importancia papel artigo
+    pesquisa revisao comparacao comparativo base baseado baseada como quando onde este esta estes estas esse essa isso
+    pelo pela pelos pelas mais menos muito muitos ser sao foi foram tem ainda cada apenas atraves
+    analisis evaluacion evaluaciones estudio estudios efecto efectos desde hacia nuevo nueva enfoque propuesta aplicacion
+    desarrollo papel investigacion revision comparacion basado basada cuando donde este estos estas muy son fue fueron
+    analysis evaluation assessment study studies case effect effects using use based between during from new novel approach
+    proposed application development role research review comparison comparative when where this these that their its are
+    was were have has into through toward towards under over""".split())
+
+
+def suggest_query(title: str, intro: str = "", words: int = 4) -> str:
+    """A starting query: the first distinctive words of the title, whole and as the author wrote them, completed
+    from the introduction when the title is short. The author edits it (OR between synonyms)."""
+    out: list[str] = []
+    for text in (title, intro[:400]):
+        for w in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", re.sub(r"\[[^\]]*@[^\]]*\]", " ", text)):
+            plain = fold(w)
+            if len(plain) < 4 and not (w.isupper() and len(w) > 1) or plain in GENERIC or plain in references.STOP:
+                continue
+            if not any(fold(o)[:6] == plain[:6] for o in out):  # "poluente" and "poluentes" once
+                out.append(w.lower() if not w.isupper() else w)
+        if len(out) >= 2:
+            break
+    return " ".join(out[:words])
 
 
 def search(project: Project, query: str, sources: list[str] | None = None, year_from: int | None = None,

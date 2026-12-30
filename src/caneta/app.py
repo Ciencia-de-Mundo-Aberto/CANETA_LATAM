@@ -491,7 +491,7 @@ def create_app(token: str | None = None) -> FastAPI:
                       missing=sum(1 for k in basis.values() if k == "Só o título"),
                       ocr_available=extras.ocr_available(), semantic_on=semantic.enabled(),
                       material=ingest.list_material(proj), q=q or proj.data.get("last_query", ""),
-                      suggested=_suggest_query(proj, intro))
+                      suggested=discovery.suggest_query(proj.title, intro))
 
     @app.post("/p/{slug}/search", response_class=HTMLResponse)
     def references_search(request: Request, slug: str, query: str = Form(...), year_from: str = Form(""),
@@ -773,15 +773,3 @@ def _asset_version() -> str:
     """Cache-busting token for caneta.css/js (changes whenever the files change)."""
     static = HERE / "web" / "static"
     return str(int(max((static / f).stat().st_mtime for f in ("caneta.css", "caneta.js"))))
-
-
-def _suggest_query(proj: store.Project, intro: str) -> str:
-    """A starting query from the title (the author edits it; use OR between synonyms)."""
-    from .journals import tokens
-
-    words = []
-    for w in tokens(proj.title + " " + intro[:400]):
-        if w not in words:
-            words.append(w)
-    return " ".join(words[:5])
-
