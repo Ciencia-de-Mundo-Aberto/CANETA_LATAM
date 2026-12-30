@@ -443,6 +443,8 @@
  "reject_hint": "No estás de acuerdo: indica el motivo (queda registrado).",
  "defer_hint": "Lo deja para después, sin cambiar el texto.",
  "request_failed": "No se pudo completar la acción (error {status}). Recarga la página e inténtalo de nuevo.",
+ "import_failed": "No pude leer este archivo: {error}",
+ "not_done": "No fue posible completar la acción",
  "server_gone": "CANETA no respondió. Abre CANETA de nuevo y repite la acción.",
  "save_failed": "El texto todavía no se guardó. No cierres ni recargues esta página: abre CANETA de nuevo y haz clic en Guardar aquí. Si no funciona, copia el texto antes de salir.",
  "accept_ai_fix": "De acuerdo (corregir con IA)",

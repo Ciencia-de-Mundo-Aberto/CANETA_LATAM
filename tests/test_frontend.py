@@ -72,3 +72,17 @@ fire("htmx:sendError", {}); look();
 console.log(JSON.stringify({ seen, status: status.textContent, timersWhileUnsaved }));""")
     assert result["seen"] == ["não salvo", "não salvo (disco cheio)", None, "sem resposta"]
     assert result["status"] == "" and result["timersWhileUnsaved"] == 0
+
+
+def test_refusal_shows_the_reason_and_a_failure_shows_the_code():
+    result = run("""
+const seen = [], answer = (status, text, type) => {
+  fire("htmx:responseError", { xhr: { status, responseText: text, getResponseHeader: () => type } });
+  seen.push(elements.toast.textContent);
+};
+globalThis.setTimeout = () => {}; globalThis.clearTimeout = () => {};
+answer(400, "não é um zip válido", "text/plain; charset=utf-8");
+answer(500, "Internal Server Error", "text/plain; charset=utf-8");
+answer(404, "<p>x</p>", "text/html");
+console.log(JSON.stringify(seen));""")
+    assert result == ["não é um zip válido", "falhou 500", "falhou 404"]

@@ -99,14 +99,17 @@ window.caneta = (function () {
       document.body.appendChild(toast);
     }
     toast.textContent = msg;
+    toast.onclick = () => { toast.hidden = true; };
     toast.hidden = false;
     clearTimeout(toast._t);
     if (!stays) toast._t = setTimeout(() => { toast.hidden = true; }, 8000);
   }
   document.addEventListener("htmx:responseError", (e) => {
     const xhr = e.detail.xhr, data = document.body.dataset;
+    // the server explains a refusal in plain text (4xx); anything else is an unexpected failure
+    const plain = xhr.status < 500 && (xhr.getResponseHeader("content-type") || "").startsWith("text/plain");
+    if (!isDirty && plain && xhr.responseText) return notify(xhr.responseText, true);
     if (!isDirty) return notify((data.requestFailed || "Erro {status}").replace("{status}", xhr.status));
-    const plain = (xhr.getResponseHeader("content-type") || "").startsWith("text/plain");
     notify(`${data.saveFailed} (${plain ? xhr.responseText : xhr.status})`, true);
   });
   // no answer at all: the CANETA window was closed, or it stopped

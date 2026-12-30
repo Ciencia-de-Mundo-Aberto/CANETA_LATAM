@@ -85,6 +85,10 @@ def create_app(token: str | None = None) -> FastAPI:
         resp.headers["HX-Redirect"] = url
         return resp
 
+    def refused(why) -> PlainTextResponse:
+        """An action that could not be done: caneta.js shows the reason."""
+        return PlainTextResponse(str(why), status_code=400)
+
     def provider():
         return registry.build()
 
@@ -209,7 +213,9 @@ def create_app(token: str | None = None) -> FastAPI:
             try:
                 proj = manuscript_import.import_article(path, lang=lang)
             except (manuscript_import.ImportError_, ingest.IngestError) as exc:
-                return HTMLResponse(f"<p class='error'>{exc}</p>", status_code=400)
+                return refused(exc)
+            except Exception as exc:  # noqa: BLE001 - pandoc, a damaged file...: the author needs the reason
+                return refused(i18n.tr("import_failed", error=str(exc).strip()[:300] or type(exc).__name__))
         return to(f"/p/{proj.slug}")
 
     @app.post("/projects/checkpoint")
@@ -220,7 +226,7 @@ def create_app(token: str | None = None) -> FastAPI:
             try:
                 proj = checkpoint.import_(path)
             except checkpoint.CheckpointError as exc:
-                return HTMLResponse(f"<p class='error'>{html.escape(str(exc))}</p>", status_code=400)
+                return refused(exc)
         return to(f"/p/{proj.slug}")
 
     @app.get("/p/{slug}")
@@ -570,7 +576,10 @@ def create_app(token: str | None = None) -> FastAPI:
                 p = Path(tmp) / Path(f.filename or "arquivo").name
                 p.write_bytes(await f.read())
                 paths.append(p)
-            ingest.add_material(proj, paths)
+            try:
+                ingest.add_material(proj, paths)
+            except ingest.IngestError as exc:
+                return refused(exc)
         return to(f"/p/{slug}/references")
 
     # ------------------------------------------------------------------ journal
@@ -715,12 +724,15 @@ def create_app(token: str | None = None) -> FastAPI:
         return to(f"/p/{slug}/export")
 
     @app.get("/p/{slug}/export/{fmt}")
-    def export_file(slug: str, fmt: str, approved: int = 0):
+    def export_file(request: Request, slug: str, fmt: str, approved: int = 0):
         proj = store.load(slug)
         try:
             path = export.export(proj, fmt, only_approved=bool(approved))
-        except export.ExportError as exc:
-            return HTMLResponse(f"<p>{exc}</p>", status_code=400)
+        except Exception as exc:  # noqa: BLE001 - this is a link, so the reason needs a page of its own
+            why = str(exc).strip()[:1500] or type(exc).__name__
+            page = render(request, "error.html", proj=proj, message=why, back=f"/p/{slug}/export")
+            page.status_code = 400
+            return page
         return FileResponse(path, filename=path.name)
 
     @app.get("/p/{slug}/checkpoint")
@@ -750,9 +762,19 @@ def create_app(token: str | None = None) -> FastAPI:
     def no_llm(request: Request, exc: NoLLM):
         return HTMLResponse(f"<div class='notice'>{exc}</div>", status_code=200)
 
+    @app.exception_handler(rounds.ReviewError)
+    def review_error(request: Request, exc: rounds.ReviewError):
+        return refused(exc)
+
+    @app.exception_handler(StateError)
+    def approved_section(request: Request, exc: StateError):
+        return refused(i18n.tr("approved_notice"))
+
     @app.exception_handler(store.ProjectError)
     def project_error(request: Request, exc: store.ProjectError):
-        return HTMLResponse(f"<div class='notice err'>{exc}</div>", status_code=404)
+        if request.headers.get("HX-Request"):
+            return PlainTextResponse(str(exc), status_code=404)
+        return HTMLResponse(f"<div class='notice err'>{html.escape(str(exc))}</div>", status_code=404)
 
     return app
 

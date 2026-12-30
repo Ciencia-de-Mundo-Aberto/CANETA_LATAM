@@ -67,7 +67,10 @@ def import_(src: Path, root: Path | None = None) -> store.Project:
             manifest = json.loads((staging / MANIFEST).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise CheckpointError("arquivo .caneta sem manifesto válido") from exc
-        if manifest.get("app") != "caneta" or int(manifest.get("format", 0)) > FORMAT_VERSION:
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("files") or {}, dict):
+            raise CheckpointError("arquivo .caneta sem manifesto válido")
+        if manifest.get("app") != "caneta" or not str(manifest.get("format", 0)).isdigit() \
+                or int(manifest.get("format", 0)) > FORMAT_VERSION:
             raise CheckpointError("checkpoint de outra versão/formato; atualize a CANETA")
         base = staging / "project"
         for rel, digest in (manifest.get("files") or {}).items():
@@ -81,7 +84,7 @@ def import_(src: Path, root: Path | None = None) -> store.Project:
         except (store.ProjectError, yaml.YAMLError, UnicodeDecodeError) as exc:
             raise CheckpointError("o projeto dentro do checkpoint é inválido") from exc
         root = Path(root) if root else store.projects_root()
-        slug = store._free_slug(root, manifest.get("title") or "manuscrito")
+        slug = store._free_slug(root, str(manifest.get("title") or "manuscrito"))
         shutil.move(str(base), str(root / slug))
     finally:
         shutil.rmtree(staging, ignore_errors=True)

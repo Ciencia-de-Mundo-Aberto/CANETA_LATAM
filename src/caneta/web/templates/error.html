@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ t('not_done') }}</h1>
+<div class="notice err">{{ message }}</div>
+<p><a class="button" href="{{ back }}">{{ t('back') }}</a></p>
+{% endblock %}
