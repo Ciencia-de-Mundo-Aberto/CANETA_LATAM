@@ -1,0 +1,57 @@
+"""caneta.js in Node with a stand-in page (skipped where Node is not installed)."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+import caneta
+
+STATIC = Path(caneta.__file__).parent / "web" / "static"
+PAGE = """
+const handlers = {};
+const on = (name, fn) => (handlers[name] = handlers[name] || []).push(fn);
+const elements = {};
+const element = (id) => (elements[id] = { id, dataset: {}, hidden: false, textContent: "" });
+const editor = element("editor");
+let options, text = "", changed;
+globalThis.EasyMDE = function (o) { options = o; this.codemirror = { on: (_, fn) => { changed = fn; } }; this.value = () => text; };
+globalThis.window = { addEventListener: on };
+globalThis.document = {
+  addEventListener: on, getElementById: (id) => elements[id] || null, querySelector: () => null, querySelectorAll: () => [],
+  createElement: () => ({ dataset: {} }),
+  body: { dataset: { requestFailed: "falhou {status}", serverGone: "sem resposta", saveFailed: "não salvo" },
+          addEventListener: on, appendChild: (e) => { elements[e.id] = e; } },
+};
+const fire = (name, detail) => (handlers[name] || []).forEach((fn) => fn({ detail, preventDefault() {} }));
+const type = (t) => { text = t; changed(); };
+"""
+
+
+def run(script: str):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node não instalado")
+    code = PAGE + (STATIC / "caneta.js").read_text(encoding="utf-8") + "\nwindow.caneta.initEditor();\n" + script
+    out = subprocess.run([node, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_preview_is_sanitized():
+    result = run("""
+const without = options.renderingConfig.sanitizerFunction("<b>x</b>");
+globalThis.DOMPurify = { sanitize: (html, config) => ({ html, config }) };
+const { html, config } = options.renderingConfig.sanitizerFunction("<b>x</b>");
+console.log(JSON.stringify({ without, html, config }));""")
+    assert result["without"] == ""  # library missing: show nothing rather than unfiltered HTML
+    assert result["html"] == "<b>x</b>" and result["config"]["ALLOW_DATA_ATTR"] is False
+    assert {"form", "style"} <= set(result["config"]["FORBID_TAGS"])
+
+
+def test_workspace_loads_the_sanitizer_before_the_editor():
+    page = (STATIC.parent / "templates" / "workspace.html").read_text(encoding="utf-8")
+    assert 0 < page.index("vendor/purify.min.js") < page.index("vendor/easymde.min.js")
+    assert "DOMPurify" in (STATIC / "vendor" / "purify.min.js").read_text(encoding="utf-8")[:200]

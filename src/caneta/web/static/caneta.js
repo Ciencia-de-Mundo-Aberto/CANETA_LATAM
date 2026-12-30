@@ -2,6 +2,16 @@
 window.caneta = (function () {
   let mde = null;
 
+  // the text may come from an imported file or from an AI: the preview shows formatting only, never
+  // scripts, forms, page styles or attributes that Alpine/htmx would run (x-*, @*, hx-*, data-hx-*)
+  function cleanHtml(html) {
+    if (typeof DOMPurify === "undefined") return "";
+    return DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true }, ALLOW_DATA_ATTR: false, SANITIZE_NAMED_PROPS: true,
+      FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea"], FORBID_ATTR: ["style"],
+    });
+  }
+
   function initEditor() {
     const area = document.getElementById("editor");
     if (!area || typeof EasyMDE === "undefined") return;
@@ -11,6 +21,7 @@ window.caneta = (function () {
       autoDownloadFontAwesome: false,
       status: ["words", "lines"],
       placeholder: area.dataset.placeholder || "",
+      renderingConfig: { sanitizerFunction: cleanHtml },
       // text labels instead of FontAwesome icons: no external font download
       toolbar: [
         { name: "bold", action: EasyMDE.toggleBold, text: "B", title: "Negrito", className: "tb-bold" },
