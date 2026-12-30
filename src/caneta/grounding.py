@@ -20,16 +20,24 @@ PLACEHOLDER = re.compile(r"\bTODO\b|\bTBD\b|\bX{3,}\b|(?i:\[citation needed\]|\[
                          r"\[(?:inserir|incluir|completar|conferir|insertar|añadir|insert|add)\b[^\[\]]*\])")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 TERMINAL = (".", "!", "?", ":", ")", "]", '"', "”", "»", "*", "`", "$")
+# "Pesquisas comprovam": what others found, the only claim a conclusion owes a source for.
+OTHERS = re.compile(r"\b(?:estudos|pesquisas|trabalhos|literatura|autores|estudios|trabajos|investigaciones|studies|research|"
+                    r"literature|authors)\b(?:\s+[^\W\d]+){0,3}?\s+(?:demonstr|mostr|indica|evidenci|show|suggest|suger|comprov|prov|"
+                    r"apont|found|muestra|demuestra)", re.IGNORECASE)
+CONSENSUS = re.compile(r"\b(?:é consenso|é sabido|sabe-se|es sabido|well known|widely accepted)\b", re.IGNORECASE)
 # Sentences that assert evidence and therefore need support (pt/es/en).
 CLAIM = re.compile(
     r"\b(estudos|pesquisas|trabalhos|literatura|autores|estudios|trabajos|investigaciones|studies|research|"
-    r"literature|demonstr\w+|mostr\w+|indicam|indican|evidenci\w+|shows?|showed|demonstrat\w+|suggest\w*|"
-    r"sugere\w*|comprov\w+)\b",
+    r"literature|demonstr(?!ar\b)\w+|mostr(?!ar\b)\w+|indicam|indican|evidenci(?!ar\b)\w+|shows?|showed|demonstrat\w+|suggest\w*|"
+    r"sugere\w*|comprov(?!ar\b)\w+|é consenso|é sabido|sabe-se|es sabido|well known|widely accepted)\b(?! futur| em andamento)|"
+    # "é a região que mais publica": a comparison with everyone else
+    r"\b(?:é|são|es|son|is|are)\s+(?:o|a|os|as|el|la|los|las|the)\s+(?:[^\W\d]+\s+){0,3}(?:que\s+(?:mais|menos|más)|(?:that|which)\s+\w+\s+(?:the\s+)?(?:most|least))\b",
     re.IGNORECASE)
 # Sentences about the author's own work ("este trabalho descreve…", "we found…") need no citation.
 OWN_WORK = re.compile(
     r"\b(n?est[ea]|presente|nosso|nossa)\s+(trabalho|estudo|artigo|pesquisa|trabajo|estudio|art[ií]culo)\b|"
-    r"\b(this|our|the present)\s+(study|work|paper|article)\b|\b(we|nós|nosotros)\b",
+    r"\b(this|our|the present)\s+(study|work|paper|article)\b|\b(we|nós|nosotros)\b|"
+    r"\bse(?:ção|ções|cción|cciones|ctions?)\s+\d|\b(?:os|nossos|the|our|los|nuestros)\s+(?:resultados|dados|results|data|datos)\b",
     re.IGNORECASE)
 NUMBER = re.compile(r"\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?:\s*%|\b)")
 # a comma inside a number (45,3) does not end a clause
@@ -94,12 +102,18 @@ def numbers_in(text: str) -> set[Decimal]:
 
 
 # ------------------------------------------------------------------ citations written as plain text
-_NAME = r"(?:(?:d[aeo]s?|del|van|von|di) )?[A-ZÀ-Þ][\w'’-]+(?: (?:J[úu]nior|Filho|Neto|[A-ZÀ-Þ]\.)|, (?:[A-ZÀ-Þ]\.[ -]?)+)?"
-_NAMES = rf"{_NAME}(?:(?:;|,| e| y| and| &|, and|, &) {_NAME})*(?:,? et al\.?)?"
+_SURNAME = r"(?:(?:[A-ZÀ-Þ]\.[ -]?){1,3})?[A-ZÀ-Þ][\w'’-]+(?: (?:J[úu]nior|Filho|Neto|[A-ZÀ-Þ]\.)|, (?:[A-ZÀ-Þ]\.[ -]?)+)?"
+_NAME = rf"(?:(?:[Dd][aeo]s?|[Dd]el|[Vv]an|[Vv]on|[Dd]i) )?{_SURNAME}"
+# a citation never starts with a small "de": in "a pesquisa de Morrison (2018)" it belongs to the sentence
+_NAMES = rf"(?:(?:D[aeo]s?|Del|Van|Von|Di) )?{_SURNAME}(?:(?:;|,| e| y| and| &|, and|, &) {_NAME})*(?:,? et al\.?)?"
+# "Springer Nature", "University of California": only between parentheses, with a comma before the year
+_INSTITUTION = (r"[A-ZÀ-Þ][\w'’-]+(?: (?:[A-ZÀ-Þ][\w'’-]+|d[aeo]s?|del?|la|of|for|the|and|e|y|contributors|"
+                r"colaboradores)){1,7}")
 _YEAR = r"(?:1[89]|20)\d{2}[a-z]?"
 _PAGES = r"(?:, (?:pp?\.|s\.) ?[\d–-]+)?"
 _LEAD = r"(?:(?:ver|veja|cf\.|see|vide|v[ée]ase|e\.g\.,?|p\. ex\.,?|por exemplo,|como em) )?"
-IN_PARENTHESES = re.compile(rf"\({_LEAD}{_NAMES},? {_YEAR}{_PAGES}(?:; {_NAMES},? {_YEAR}{_PAGES})*\)")
+_WORK = rf"(?:{_NAMES},?|{_INSTITUTION},) {_YEAR}{_PAGES}"
+IN_PARENTHESES = re.compile(rf"\({_LEAD}{_WORK}(?:; {_WORK})*\)")
 IN_SENTENCE = re.compile(rf"\b{_NAMES} \({_YEAR}{_PAGES}\)")
 LATEX_CITE = re.compile(r"\\(?:[a-z]*cite[a-z]*)\*?(?:\[[^\]]*\]){0,2}\{([^{}]+)\}", re.I)
 
@@ -112,7 +126,7 @@ def loose_citations(text: str) -> list[str]:
 
 
 def _same_work(names: str, year: str, refs: list[dict]) -> str | None:
-    first = fold(re.split(r"[;,& ]", re.sub(r"^(?:d[aeo]s?|del|van|von|di) ", "", names.strip()))[0])
+    first = fold(re.split(r"[;,& ]", re.sub(r"^(?:d[aeo]s?|del|van|von|di) ", "", names.strip(), flags=re.I))[0])
     keys = [r["id"] for r in refs
             if str(((r.get("issued") or {}).get("date-parts") or [[None]])[0][0]) == year[:4]
             and first in fold(((r.get("author") or [{}])[0]).get("family") or "").split()]
@@ -193,9 +207,10 @@ def ends_mid_sentence(body: str) -> bool:
     blocks = [b.strip() for b in re.split(r"\n\s*\n", body.strip()) if b.strip()]
     block = blocks[-1] if blocks else ""
     first = block.splitlines()[0].lstrip() if block else ""
-    if not block or first.startswith(("```", "~~~", "|", "- ", "* ", "+ ", "!", ">", "#", "$$", "\\begin")):
+    if not block or first.startswith(("```", "~~~", "|", "- ", "* ", "+ ", "+-", "+=", "!", ">", "#", "$$", "\\begin")):
         return False
-    if re.match(r"\d+[.)]\s", first):
+    if re.match(r"\d+[.)]\s|[*_]*(?:tab(?:ela|la|le)|fig(?:ura|ure)|quadro|cuadro|gr[áa]fico|chart|fonte|fuente|source)\b\.?\s*\d*[*_]*\s*[-–—:.]",
+                first, re.I):  # a numbered item, a caption
         return False
     return not block.rstrip().endswith(TERMINAL)
 
@@ -208,7 +223,7 @@ def empty_headings(md: str) -> list[str]:
         end = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
         nxt_level = heads[k + 1][1] if k + 1 < len(heads) else 0
         if not "\n".join(lines[i + 1 : end]).strip() and not (nxt_level > level):
-            empty.append(title)
+            empty.append(re.sub(r"\s*\{[#.-][^{}]*\}$", "", title))
     return empty
 
 
@@ -251,13 +266,14 @@ def _more(n: int) -> str:
 
 def check_section(text: str, kind: str, known_keys: set[str], material_text: str = "",
                   word_limit: int | None = None, intro_or_discussion: bool = False,
-                  refs: list[dict] | None = None) -> list[dict]:
-    """Findings for one section (no-LLM review and pre-approval check)."""
+                  refs: list[dict] | None = None, typed_list: bool = False) -> list[dict]:
+    """Findings for one section (no-LLM review and pre-approval check). With a reference list typed in the manuscript
+    (typed_list), typed citations are looked up there instead (manuscript_checks)."""
     out: list[dict] = []
     for key in sorted(set(cited_keys(text)) - known_keys):
         out.append(finding("1", f"@{key}", tr("check_unknown", key=key), "alta",
                            "Erro", tr("check_unknown_do")))
-    for s, more in _shown([s for s in sentences(text) if loose_citations(s)]):
+    for s, more in _shown([] if typed_list else [s for s in sentences(text) if loose_citations(s)]):
         cites = loose_citations(s)
         ties = [(c, project_keys(c, refs or [])) for c in cites]
         hints = [f"{c}: use [{'; '.join('@' + k for k in keys)}]" for c, keys in ties if keys]
@@ -265,9 +281,16 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
                            "; ".join(hints) or tr("check_loose_do")))
     if kind in ("intro", "discussion", "results") or intro_or_discussion:
         # the percentages of a results section are what the author found: they need no source
-        for s, more in _shown(unsupported_claims(text, material_text, numbers=kind != "results")):
+        claims = unsupported_claims(text, material_text, numbers=kind != "results")
+        if kind == "results":  # "isso mostra que" is the author reading the own data
+            claims = [s for s in claims if OTHERS.search(s) or CONSENSUS.search(s)]
+        for s, more in _shown(claims):
             out.append(finding("3", s[:160], tr("check_claim") + _more(more),
                                "média", "Evidência insuficiente",
+                               tr("check_claim_do")))
+    if kind == "conclusion":
+        for s, more in _shown([s for s in unsupported_claims(text, material_text, numbers=False) if OTHERS.search(s)]):
+            out.append(finding("3", s[:160], tr("check_claim") + _more(more), "média", "Evidência insuficiente",
                                tr("check_claim_do")))
     for m in PLACEHOLDER.finditer(text):
         out.append(finding("5", m.group(0), tr("check_pending"), "baixa", "Imprecisão", tr("check_pending_do")))

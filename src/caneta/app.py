@@ -751,7 +751,8 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.get("/p/{slug}/export", response_class=HTMLResponse)
     def export_page(request: Request, slug: str):
         proj = store.load(slug)
-        return render(request, "export.html", proj=proj, people=authors.get(proj), has_tex=bool(shutil.which("tectonic") or shutil.which("xelatex")),
+        return render(request, "export.html", proj=proj, warnings=export.warnings(proj), people=authors.get(proj),
+                      has_tex=bool(shutil.which("tectonic") or shutil.which("xelatex")),
                       templates=[p.name for p in (proj.path / "templates").glob("*")] if (proj.path / "templates").is_dir()
                       else [])
 

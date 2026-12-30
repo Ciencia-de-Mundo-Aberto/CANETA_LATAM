@@ -53,7 +53,8 @@ def start(title: str, fn, *args, key: str | None = None, **kwargs) -> Job:
             job.status = "done"
         except Exception as exc:  # noqa: BLE001 - shown to the user
             job.error = f"{exc}"
-            job.say(traceback.format_exc(limit=2).splitlines()[-1])
+            if not type(exc).__module__.startswith("caneta"):  # ours already say it in plain words
+                job.say(traceback.format_exc(limit=2).splitlines()[-1])
             job.status = "error"
 
     threading.Thread(target=run, daemon=True).start()

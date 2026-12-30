@@ -12,6 +12,7 @@ import re
 
 from . import ai_text, authors, grounding, images, references
 from .i18n import tr, translator
+from .manuscript_checks import REFERENCE_LIST
 from .norms import KEYWORD, LIMITS, STATEMENTS
 from .project import Project
 from .review import rounds
@@ -22,10 +23,16 @@ COMMON = {"pt": "o os as um uma de do da dos das em no na nos nas que com para p
           "es": "el la los las un una de del en que con para por fue fueron al mas no son entre y se lo sus",
           "en": "the of and in to a with for was were that by on is are this from we an as between"}
 KEYWORDS_LINE = re.compile(rf"^[\W_]*{KEYWORD}[\W_]*?[:.—–-][*_\s]*(.+)$", re.I | re.M)
-REFERENCE_LIST = re.compile(r"(?:\d+[.)]?\s+)?(?:referencias?(?: bibliograficas)?|references|bibliografia|bibliography|"
-                            r"obras citadas|works cited)\W*")  # a list typed in Word comes as a section
 ORDER = {"todo": 0, "check": 1, "info": 2, "ok": 3}
 STATEMENT_TITLES = {**STATEMENTS, "ethics": rf"{STATEMENTS['ethics']}|\b(?:etica|ethics)\b"}
+AGENCY = r"\b(?:cnpq|capes|fapesp|fape\w{1,3}|faperj|finep|conicet|anid|conacyt|conahcyt|minciencias)\b"
+# an article may write about CAPES; the statement says who paid for this work
+OWN_FUNDING = re.compile(rf"\b(?:apoi|financi|fund|support|bols|beca|grant|agradec|acknowledg)\w*[^.]{{0,120}}{AGENCY}[^.]*\b"
+                         rf"(?:process|proc|grant|edital|codigo|code|bolsista|trabalho|autor|work|study|trabajo)|"
+                         rf"\b(?:est[ea]|presente|this|our|nosso|nossa|o|a|os|as|the) (?:trabalho|pesquisa|estudo|autor\w*|work|study|"
+                         rf"research|authors?|trabajo|estudio)\b[^.]{{0,60}}\b(?:apoi|financi|fund|support|bols|beca|recebe)\w*[^.]{{0,120}}(?:{AGENCY}|"
+                         rf"\b(?:bolsas?|becas?|grants?|funding|financiam\w+|financiaci\w+)\b)|\b(?:agradec|acknowledg)\w*[^.]{{0,80}}{AGENCY}|"
+                         r"\b(?:financiamento|financiacion|financiamiento|funding)\s*:")
 SUPPORT = r"|\b(?:cnpq|capes|fapesp|fape\w{1,3}|faperj|finep|conicet|anid|conacyt|conahcyt|minciencias|bolsas?|becas?|grants?)\b"
 
 
@@ -168,8 +175,14 @@ def checklist(project: Project) -> list[dict]:
     unknown = [k for k in cited if k not in known]
     if unknown:
         add("unknown", "todo", "prep_list", "/references", what=", ".join("@" + k for k in unknown))
+    unused = [k for k in known if k not in cited]
+    if cited and unused:
+        add("uncited", "check", "prep_uncited_n", "/references", n=len(unused),
+            what=", ".join("@" + k for k in unused[:8]) + ("…" if len(unused) > 8 else ""))
     loose = grounding.loose_citations("\n\n".join(body))
-    if loose:
+    if loose and any(REFERENCE_LIST.fullmatch(fold(s.title).strip()) and texts[s.id].strip() for s in project.sections):
+        add("loose", "check", "prep_loose_typed", "/references", n=len(loose))
+    elif loose:
         where = next(s.id for s in project.sections if loose[0] in texts[s.id])
         add("loose", "todo", "prep_loose_n", f"/s/{where}", n=len(loose), what="; ".join(loose[:5]))
     partial = [k for k in cited if k in known and not all(known[k].get(f) for f in ("author", "issued", "title"))]
@@ -207,9 +220,10 @@ def checklist(project: Project) -> list[dict]:
         if not required and name not in ("funding", "conflict"):
             continue
         words = STATEMENT_TITLES[name] + (SUPPORT if name == "funding" else "")
+        said = OWN_FUNDING if name == "funding" else re.compile(STATEMENTS[name])
         # a section with that name says it; only then a mention somewhere in the text
         where = next((s for s in project.sections if re.search(words, fold(s.title)) and texts[s.id].strip()), None) or \
-            next((s for s in project.sections if re.search(words, fold(texts[s.id]))), None)
+            next((s for s in project.sections if any(said.search(fold(x)) for x in grounding.sentences(texts[s.id]))), None)
         if where:
             add(name, "check", "prep_statement_found", f"/s/{where.id}", what=where.title)
         else:

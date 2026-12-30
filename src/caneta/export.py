@@ -18,7 +18,8 @@ from pathlib import Path
 
 import yaml
 
-from . import authors, images, references
+from . import authors, grounding, images, references
+from .i18n import tr
 from .project import Project
 
 CSL_DIR = Path(__file__).parent / "data" / "csl"
@@ -39,6 +40,23 @@ FIRST_SECTION = re.compile(r"^[ \t]*\\section\*?\s*[\[{]", re.M)
 
 class ExportError(Exception):
     pass
+
+
+def warnings(project: Project) -> list[str]:
+    """What would come out wrong in the file, said before the author downloads it."""
+    texts = [(s.title, project.read_section(s.id)) for s in project.sections]
+    known = {r["id"] for r in project.references()}
+    out = []
+    unknown = [k for k in references.cited_keys("\n\n".join(text for _, text in texts)) if k not in known]
+    if unknown:
+        out.append(tr("export_warn_unknown", n=len(unknown), what=", ".join("@" + k for k in unknown)))
+    pending = [title for title, text in texts for _ in grounding.PLACEHOLDER.finditer(text)]
+    if pending:
+        out.append(tr("export_warn_pending", n=len(pending), what=", ".join(dict.fromkeys(pending))))
+    empty = [title for title, text in texts if not text.strip()]
+    if empty:
+        out.append(tr("export_warn_empty", what=", ".join(empty)))
+    return out
 
 
 # ------------------------------------------------------------------ manuscript assembly

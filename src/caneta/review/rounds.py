@@ -14,7 +14,8 @@ import difflib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .. import ai_text, config, discovery, evidence, grounding, prompts, references, style
+from .. import ai_text, config, discovery, evidence, grounding, manuscript_checks, prompts, references, style
+from ..i18n import tr
 from ..llm.base import NullProvider, Provider
 from ..project import Project, ProjectError, now, read_json, write_json
 from ..sections import fold
@@ -177,7 +178,7 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     sec = project.section(section_id)
     text = project.read_section(section_id)
     if not text.strip():
-        raise ReviewError("a seção está vazia")
+        raise ReviewError(tr("review_empty"))
     number = (rounds(project, section_id) or [0])[-1] + 1
     folder = _dir(project, section_id) / f"round-{number}"
     log = on_log or (lambda _m: None)
@@ -187,12 +188,17 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     refs = project.references()
     known = {r["id"] for r in refs}
     material = material_text(project)
-    rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs,
-                                            word_limit=_word_limit(project, sec.kind))
+    whole = manuscript_checks.Manuscript.of(project)
+    if section_id in {p.id for p in whole.lists}:  # a list of references is not prose
+        rule_findings = []
+    else:
+        rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs, typed_list=bool(whole.entries),
+                                                word_limit=_word_limit(project, sec.kind))
+    rule_findings += manuscript_checks.check(whole, section_id)
     fulltexts = {r["id"]: full for r in refs if r["id"] in references.cited_keys(text)
                  and (full := discovery.read_fulltext(project, r))}
     rule_findings += grounding.check_numbers_against_fulltext(text, fulltexts)
-    kept_rules, _ = anchoring.screen(rule_findings, text, "fundamentacao", cap=20, strict_quote=False)
+    kept_rules, _ = anchoring.screen(rule_findings, text, "fundamentacao", cap=60, strict_quote=False)
     write_json(folder / "outputs" / "fundamentacao.json", {"findings": kept_rules})
     findings = list(kept_rules)
     verdicts, errors, screened, checked = {}, {}, {}, []
