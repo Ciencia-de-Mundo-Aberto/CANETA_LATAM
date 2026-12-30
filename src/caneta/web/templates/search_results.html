@@ -2,7 +2,19 @@
 {% block body %}
 <h1>{{ t('results_title') }}</h1>
 <p>{{ t('results_intro') }}</p>
-{% if not papers %}<p class="muted">{{ t('no_results') }} <a href="/p/{{ proj.slug }}/references">{{ t('back') }}</a></p>{% endif %}
+{% if errors %}
+<div class="notice {{ 'warn' if papers else 'err' }}">
+  <p>{% if papers %}{{ t('search_partial', sources=failed | join(', ')) }}{% else %}{{ t('search_failed', sources=failed | join(', ')) }}{% endif %}</p>
+  <details class="small"><summary>{{ t('search_error_details') }}</summary><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></details>
+</div>
+{% elif not papers %}<p class="notice">{{ t('no_results') }} {{ t('no_results_tip') }}</p>{% endif %}
+{% if not papers %}
+<form class="row" hx-post="/p/{{ proj.slug }}/search" hx-target="#job">
+  <input name="query" value="{{ query }}" required size="50"> <button class="primary">{{ t('search_again') }}</button>
+  <a class="button ghost" href="/p/{{ proj.slug }}/references">{{ t('back') }}</a>
+</form>
+<div id="job"></div>
+{% endif %}
 <form hx-post="/p/{{ proj.slug }}/references/add">
   <input type="hidden" name="search_id" value="{{ search_id }}">
   {% for p in papers %}

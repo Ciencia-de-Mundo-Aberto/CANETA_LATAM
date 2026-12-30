@@ -44,7 +44,7 @@ from .sections import COMPARE_KINDS, ENRICH_KINDS, KINDS, STATES, StateError
 HERE = Path(__file__).parent
 COOKIE = "caneta_session"
 PROPOSALS: dict[str, dict] = {}
-SEARCHES: dict[str, list[dict]] = {}
+SEARCHES: dict[str, dict] = {}  # {"papers", "query", "failed": sources that gave no answer, "errors"}
 
 
 def create_app(token: str | None = None) -> FastAPI:
@@ -505,21 +505,25 @@ def create_app(token: str | None = None) -> FastAPI:
             res = discovery.search(proj, query, sources=sources or None,
                                    year_from=int(year_from) if year_from.isdigit() else None)
             sid = secrets.token_hex(6)
-            SEARCHES[sid] = res.get("papers", [])
-            job.say(f"{res.get('returned', 0)} artigo(s) encontrados; erros: {res.get('errors') or 'nenhum'}")
+            errors = [str(e) for e in res.get("errors") or []]
+            SEARCHES[sid] = {"papers": res.get("papers", []), "query": query, "errors": errors,
+                             "failed": discovery.failed_sources(errors, sources)}
+            job.say(f"{res.get('returned', 0)} artigo(s) encontrados; erros: {'; '.join(errors) or 'nenhum'}")
             job.next_url = f"/p/{slug}/search/{sid}"
 
         return job_response(request, jobs.start("Busca de literatura aberta", work))
 
     @app.get("/p/{slug}/search/{sid}", response_class=HTMLResponse)
     def references_results(request: Request, slug: str, sid: str):
-        proj = store.load(slug)
-        return render(request, "search_results.html", proj=proj, papers=SEARCHES.get(sid, []), search_id=sid)
+        proj, found = store.load(slug), SEARCHES.get(sid)
+        if found is None:  # CANETA was restarted: there is no result to show, which is not "nothing found"
+            return RedirectResponse(f"/p/{slug}/references", status_code=303)
+        return render(request, "search_results.html", proj=proj, search_id=sid, **found)
 
     @app.post("/p/{slug}/references/add")
     def references_add(slug: str, search_id: str = Form(...), picks: list[int] = Form([])):
         proj = store.load(slug)
-        papers = SEARCHES.get(search_id, [])
+        papers = (SEARCHES.get(search_id) or {}).get("papers", [])
         discovery.add_papers(proj, [papers[i] for i in picks if 0 <= i < len(papers)])
         return to(f"/p/{slug}/references")
 

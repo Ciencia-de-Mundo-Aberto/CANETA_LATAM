@@ -78,6 +78,15 @@ def search(project: Project, query: str, sources: list[str] | None = None, year_
     return result
 
 
+SOURCE_NAMES = {"scielo": "SciELO", "doaj": "DOAJ"}
+
+
+def failed_sources(errors: list[str], asked: list[str] | None = None) -> list[str]:
+    """The sources that did not answer, in full or in part ("scielo: ...", "doaj: ...")."""
+    names = asked or list(SOURCE_NAMES)
+    return [SOURCE_NAMES.get(s, s) for s in names if any(e.lower().startswith(f"{s}:") for e in errors)]
+
+
 def rerank(project: Project, papers: list[dict]) -> list[dict]:
     """With meaning-based search on, order results by closeness to the author's own text
     (title + introduction), whatever the language of each paper."""
