@@ -9,7 +9,7 @@ set -eu
 
 REPO="https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 RAW="https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
-REF="${CANETA_REF:-v0.1.12}"
+REF="${CANETA_REF:-v0.1.11}"
 
 printf '\n  CANETA - Central de Assistência e Navegação para Escrita de Textos Avançados\n\n'
 
