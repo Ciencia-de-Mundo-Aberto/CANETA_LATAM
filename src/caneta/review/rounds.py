@@ -14,7 +14,7 @@ import difflib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .. import grounding, prompts, references, style
+from .. import config, grounding, prompts, references, style
 from ..llm.base import NullProvider, Provider
 from ..project import Project, ProjectError, now, read_json, write_json
 from ..sections import fold
@@ -23,12 +23,12 @@ from .schemas import (
     ACCEPTED,
     DEFERRED,
     EDITED,
-    FINDING_SCHEMA,
     OPEN,
     RANK,
     REJECTED,
     RESOLVED,
     ROLES,
+    finding_schema,
     norm,
     roles_for,
 )
@@ -109,13 +109,21 @@ def cited_reference_block(project: Project, text: str, max_chars: int = 700) -> 
     return "\n".join(lines) or "(a seção não cita nenhuma referência)"
 
 
-def build_prompt(project: Project, section_id: str, role: str, text: str) -> str:
+ASK_ONLY = ("Quem escreve é o autor. Não ofereça frase pronta, nova redação nem troca de palavras, em nenhum campo: "
+            "diga o que está errado ou falta e pergunte. Citações no formato [@chave] são válidas.")
+MAY_EDIT = ('Proponha "edit" apenas quando a correção for local e certa; "find" deve ser uma cópia exata de um trecho '
+            'que aparece uma única vez. Caso contrário, use "edit": null. Citações no formato [@chave] são válidas e '
+            "devem ser preservadas em qualquer edição proposta.")
+
+
+def build_prompt(project: Project, section_id: str, role: str, text: str, assisted: bool = False) -> str:
     extra = ""
     if role == "referencias":
         extra = "## Referências citadas nesta seção\n" + cited_reference_block(project, text)
     return prompts.render(
         "review_common", role_label=ROLES[role]["label"], role_instructions=prompts.render(f"role_{role}"),
-        extra_block=extra, section_text=text, **_context(project, section_id))
+        writing_rule=MAY_EDIT if assisted else ASK_ONLY, extra_block=extra, section_text=text,
+        **_context(project, section_id))
 
 
 # ------------------------------------------------------------------ grouping
@@ -147,10 +155,12 @@ def make_groups(findings: list[dict], number: int) -> list[dict]:
     for n, members in enumerate(ordered, 1):
         top = max(members, key=lambda f: (RANK[f["prioridade"]], f.get("edit") is not None))
         roles = sorted({f["role"] for f in members})
+        edited = next((f for f in members if f.get("edit")), None)
         groups.append({
             "id": f"G{number}-{n:02d}", "state": OPEN, "prioridade": top["prioridade"], "rotulo": top["rotulo"],
             "excerpt": top["excerpt"], "descricao": top["descricao"], "acao_sugerida": top.get("acao_sugerida"),
-            "edit": next((f["edit"] for f in members if f.get("edit")), None), "roles": roles,
+            "perguntas": list(dict.fromkeys(norm(f["pergunta"]) for f in members if norm(f.get("pergunta")))),
+            "edit": edited["edit"] if edited else None, "edit_by": edited["role"] if edited else None, "roles": roles,
             "support": len(roles),
             "members": [{"role": f["role"], "prioridade": f["prioridade"], "descricao": f["descricao"]}
                         for f in members],
@@ -193,11 +203,12 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     # 2) AI reviewers in parallel
     if not isinstance(provider, NullProvider):
         chosen = roles or roles_for(sec.kind, include_adversary)
+        assisted = config.load().assisted
 
         def one(role: str):
-            prompt = build_prompt(project, section_id, role, text)
+            prompt = build_prompt(project, section_id, role, text, assisted)
             log(f"[{role}] revisando com {provider.name} {provider.model}…")
-            res = provider.complete(prompt, schema=FINDING_SCHEMA, on_log=None)
+            res = provider.complete(prompt, schema=finding_schema(assisted), on_log=None)
             project.log_ai("review", provider.name, provider.model, prompt, res.ok, section_id, res.duration_s)
             return role, res
 
@@ -209,6 +220,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
                     log(f"[{role}] falhou: {res.error}")
                     continue
                 kept, discarded = anchoring.screen((res.data or {}).get("findings"), text, role)
+                if not assisted:  # whatever the model sent, only its questions reach the author
+                    kept = [anchoring.ask_only(f, text) for f in kept]
                 verdicts[role] = (res.data or {}).get("parecer")
                 write_json(folder / "outputs" / f"{role}.json", {"findings": kept, "discarded": discarded,
                                                                  "parecer": verdicts[role]})
@@ -254,11 +267,18 @@ STALE_MSG = ("este trecho não está mais no texto (a seção mudou depois da re
              "e clique em 'Já corrigi', ou rejeite/adie")
 
 
+def offered_edit(group: dict) -> dict | None:
+    """The ready correction of a finding, when it may be offered: the ones written by the AI only in assisted
+    mode (a review made with it on, or before it existed, may hold some); the spelling checker's always."""
+    author = group.get("edit_by") or ("gramatica" if group.get("roles") == ["gramatica"] else "ia")
+    return group.get("edit") if author == "gramatica" or config.load().assisted else None
+
+
 def mark_stale(text: str, groups: list[dict]) -> list[dict]:
     """Flag open findings whose passage is no longer in the section exactly once (the text was polished,
     edited or rewritten after the review): their edit buttons cannot work."""
     for g in groups:
-        target = (g.get("edit") or {}).get("find") or g["excerpt"]
+        target = (offered_edit(g) or {}).get("find") or g["excerpt"]
         g["stale"] = g["state"] == OPEN and text.count(target) != 1
     return groups
 
@@ -271,7 +291,7 @@ def decide(project: Project, section_id: str, number: int, group_id: str, action
         raise ReviewError("apontamento não encontrado")
     text = project.read_section(section_id)
     if action == "accept":
-        edit = group.get("edit")
+        edit = offered_edit(group)
         if edit:
             if text.count(edit["find"]) != 1:
                 raise ReviewError(STALE_MSG)
@@ -280,7 +300,7 @@ def decide(project: Project, section_id: str, number: int, group_id: str, action
     elif action == "edit":
         if replace is None:
             raise ReviewError("escreva o novo texto")
-        target = (group.get("edit") or {}).get("find") or group["excerpt"]
+        target = (offered_edit(group) or {}).get("find") or group["excerpt"]
         if text.count(target) != 1:
             raise ReviewError(STALE_MSG)
         project.write_section(section_id, text.replace(target, replace, 1), f"revisao {group_id} editada")

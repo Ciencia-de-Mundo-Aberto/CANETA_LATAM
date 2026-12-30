@@ -12,8 +12,8 @@ $abstract_block
 1. Cada apontamento cita um trecho LITERAL da seção no campo "excerpt" (copie exatamente, com pelo menos 8 caracteres e sem reticências). Apontamentos sem trecho literal são descartados.
 2. Um problema por apontamento; no máximo 8 apontamentos, os mais importantes primeiro.
 3. Não invente referências, dados, números nem fatos. Se faltar evidência, diga qual evidência falta.
-4. Proponha "edit" apenas quando a correção for local e certa; "find" deve ser uma cópia exata de um trecho que aparece uma única vez. Caso contrário, use "edit": null.
-5. Citações no formato [@chave] são válidas e devem ser preservadas em qualquer edição proposta.
+4. Em "pergunta", faça ao autor UMA pergunta concreta, que só quem fez a pesquisa sabe responder e cuja resposta resolva o problema (o número, a comparação, o critério, a fonte, o que a palavra quer dizer ali). Não pergunte se ele quer melhorar o texto.
+5. $writing_rule
 6. Escreva descrições e ações em $out_lang.
 7. Se a seção estiver adequada para o seu papel, retorne "findings": [] e "parecer": "aprovar".
 

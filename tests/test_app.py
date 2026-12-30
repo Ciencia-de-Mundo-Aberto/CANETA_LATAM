@@ -184,7 +184,7 @@ def test_review_card_buttons_post_to_the_section_url(client, fake, monkeypatch):
                                          "replace": "cerca de R$ 1 bilhão"})
     assert card.status_code == 200 and "editado" in card.text
     assert "R$ 1 bilhão por ano" in store.load(slug).read_section(sid)
-    assert "o revisor não propôs um texto" in page  # the buttons explain themselves
+    assert "nada muda no texto" in page  # the buttons explain themselves
 
 
 def test_agree_and_fix_with_ai(client, fake, assisted, monkeypatch):

@@ -16,7 +16,7 @@ def _project(sample_refs):
     return proj, sec
 
 
-def test_review_round_anchors_groups_and_decisions(fake, sample_refs):
+def test_review_round_anchors_groups_and_decisions(fake, sample_refs, assisted):
     proj, sec = _project(sample_refs)
     provider = fake(default={"parecer": "revisar", "findings": [
         {"excerpt": "pouco conhecida", "rotulo": "Imprecisão", "prioridade": "alta",

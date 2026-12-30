@@ -1,5 +1,7 @@
 """The author writes: by default the AI points out and asks; rewriting exists only in assisted mode."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,6 +9,7 @@ from caneta import config
 from caneta import project as store
 from caneta.app import create_app
 from caneta.llm import registry
+from caneta.review import rounds
 
 INTRO = "A irrigação reduz pela metade a mortalidade das mudas [@silva2023hidroides]. O manejo ainda é caro.\n"
 
@@ -60,3 +63,44 @@ def test_assisted_mode_is_turned_on_in_settings(client, intro, fake, monkeypatch
     assert f'"/p/{proj.slug}/s/{sid}/polish"' in client.get(f"/p/{proj.slug}/s/{sid}").text
     client.post("/setup/assisted", data={})
     assert not config.load().assisted
+
+
+FINDING = {"excerpt": "reduz pela metade a mortalidade", "rotulo": "Exagero", "prioridade": "alta",
+           "descricao": "O número não aparece. Escreva “A irrigação reduz em 31% a mortalidade das mudas no viveiro”.",
+           "pergunta": "De onde vem “pela metade”?", "acao_sugerida": "Troque por: reduz em 31%",
+           "edit": {"find": "pela metade", "replace": "em 31%"}}
+
+
+def test_reviewers_ask_and_never_hand_over_the_text(client, intro, fake, monkeypatch):
+    proj, sid = intro
+    provider = with_ai(monkeypatch, fake(default={"parecer": "revisar", "findings": [FINDING]}))
+    data = rounds.run_round(proj, sid, provider)
+    group = data["groups"][0]
+    assert group["perguntas"] == ["De onde vem “pela metade”?"]
+    assert group["edit"] is None and not group["acao_sugerida"]
+    assert "em 31%" not in group["descricao"] and "[…]" in group["descricao"]  # a suggested sentence is cut
+    assert '"edit"' not in provider.prompts[0] and "Quem escreve é o autor" in provider.prompts[0]
+    page = client.get(f"/p/{proj.slug}/s/{sid}").text
+    assert "De onde vem “pela metade”?" in page and "31%" not in page
+    assert "Responder no texto" in page and "Aceitar correção" not in page
+
+
+def test_assisted_review_may_still_offer_a_correction(client, intro, fake, assisted, monkeypatch):
+    proj, sid = intro
+    provider = with_ai(monkeypatch, fake(default={"parecer": "revisar", "findings": [FINDING]}))
+    rounds.run_round(proj, sid, provider)
+    assert '"edit"' in provider.prompts[0]
+    assert "Aceitar correção" in client.get(f"/p/{proj.slug}/s/{sid}").text
+    # turned off afterwards: the correction written by the AI is no longer offered nor applied
+    client.post("/setup/assisted", data={})
+    page = client.get(f"/p/{proj.slug}/s/{sid}").text
+    assert "Aceitar correção" not in page
+    gid = re.search(r'id="g-(G1-\d+)"', page).group(1)
+    client.post(f"/p/{proj.slug}/s/{sid}/decide", data={"number": 1, "group": gid, "action": "accept"})
+    assert proj.read_section(sid) == INTRO
+
+
+def test_spelling_corrections_do_not_need_assisted_mode(intro):
+    group = {"roles": ["gramatica"], "edit": {"find": "a", "replace": "b"}}
+    assert rounds.offered_edit(group) == group["edit"]
+    assert rounds.offered_edit({**group, "roles": ["editor"]}) is None

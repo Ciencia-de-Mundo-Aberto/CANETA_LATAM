@@ -72,7 +72,7 @@ def create_app(token: str | None = None) -> FastAPI:
     def render(request: Request, name: str, **ctx):
         cfg = config.load()
         ctx.setdefault("cfg", cfg)
-        ctx.update(t=i18n.translator(cfg.lang), version=__version__, request=request, KINDS=KINDS, STATES=STATES,
+        ctx.update(t=i18n.translator(cfg.lang), offered_edit=rounds.offered_edit, version=__version__, request=request, KINDS=KINDS, STATES=STATES,
                    PROVIDERS=registry.PROVIDERS, asset_v=_asset_version())
         return templates.TemplateResponse(request, name, ctx)
 
@@ -331,7 +331,7 @@ def create_app(token: str | None = None) -> FastAPI:
             error = str(exc)
             g = next(x for x in rounds.load_round(proj, sid, number)["groups"] if x["id"] == group)
         rounds.mark_stale(proj.read_section(sid), [g])
-        changed_text = action in ("accept", "edit") and not error and bool(g.get("edit") or action == "edit")
+        changed_text = action in ("accept", "edit") and not error and bool(rounds.offered_edit(g) or action == "edit")
         resp = render(request, "partials/group_card.html", g=g, number=number, slug=slug, sid=sid, error=error,
                       roles=ROLES, refresh=changed_text)
         if changed_text:

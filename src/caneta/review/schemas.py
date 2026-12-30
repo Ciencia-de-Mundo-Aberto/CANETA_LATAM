@@ -28,13 +28,22 @@ FINDING_SCHEMA = {
             "rotulo": " | ".join(LABELS),
             "prioridade": " | ".join(PRIORITIES),
             "descricao": "qual é o problema, em uma ou duas frases",
-            "acao_sugerida": "o que o autor deve fazer",
+            "pergunta": "uma pergunta ao autor, cuja resposta resolve o problema",
             "confianca": "alta | média | baixa",
-            "edit": {"find": "trecho exato a substituir (ou null se a correção não for local)",
-                     "replace": "texto novo"},
         }
     ],
 }
+# assisted mode only: the reviewer may also propose the corrected text
+ASSISTED_FIELDS = {
+    "acao_sugerida": "o que o autor deve fazer",
+    "edit": {"find": "trecho exato a substituir (ou null se a correção não for local)", "replace": "texto novo"},
+}
+
+
+def finding_schema(assisted: bool = False) -> dict:
+    if not assisted:
+        return FINDING_SCHEMA
+    return {**FINDING_SCHEMA, "findings": [{**FINDING_SCHEMA["findings"][0], **ASSISTED_FIELDS}]}
 
 
 def norm(text) -> str:

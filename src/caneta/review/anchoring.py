@@ -5,6 +5,8 @@ with the reason kept for transparency."""
 
 from __future__ import annotations
 
+import re
+
 from .schemas import LABELS, MAX_FINDINGS, RANK, norm
 
 MIN_QUOTE_CHARS = 8
@@ -19,6 +21,25 @@ def clean_edit(edit, text: str) -> dict | None:
     if not isinstance(find, str) or not isinstance(replace, str) or not find or text.count(find) != 1:
         return None
     return {"find": find, "replace": replace}
+
+
+QUOTED = re.compile(r"[“\"«‘]([^“”\"«»‘’]+)[”\"»’]")
+MAX_QUOTED_WORDS = 5
+
+
+def ask_only(finding: dict, *known: str) -> dict:
+    """Drop what would be the AI writing for the author: the ready correction, and any longer passage between
+    quotes that is neither in the section nor in the other `known` texts (a suggested sentence, or a quote of a
+    source that the source does not have)."""
+    base = [norm(k).lower() for k in known]
+
+    def check(m: re.Match) -> str:
+        quote = norm(m.group(1)).lower().strip(" .,;:")
+        return m.group(0) if len(quote.split()) <= MAX_QUOTED_WORDS or any(quote in k for k in base) else "[…]"
+
+    clean = {k: QUOTED.sub(check, finding[k]) if isinstance(finding.get(k), str) else finding.get(k)
+             for k in ("descricao", "pergunta")}
+    return {**finding, **clean, "acao_sugerida": None, "edit": None}
 
 
 def problems(finding: dict, text: str, strict_quote: bool = True) -> list[str]:
