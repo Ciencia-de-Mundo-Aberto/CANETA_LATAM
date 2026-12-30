@@ -155,3 +155,5 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding
 .badge.warn { background: rgba(242,193,78,.3); }
 [x-cloak] { display: none !important; }
 .toast { background: var(--surface) !important; border: 1px solid var(--err); position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+/* assisted mode is on: said on every page */
+.assisted-on { margin: 0; padding: 7px 16px; font-size: .9rem; background: rgba(242,193,78,.3); border-bottom: 1px solid rgba(242,193,78,.8); }

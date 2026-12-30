@@ -1,5 +1,6 @@
 """The author writes: by default the AI points out and asks; rewriting exists only in assisted mode."""
 
+import json
 import re
 
 import pytest
@@ -58,11 +59,38 @@ def test_assisted_mode_is_turned_on_in_settings(client, intro, fake, monkeypatch
     proj, sid = intro
     with_ai(monkeypatch, fake())
     assert 'hx-post="/setup/assisted"' in client.get("/setup").text
-    client.post("/setup/assisted", data={"on": "1"})
+    client.post("/setup/assisted", data={"on": "1", "confirmed": "1"})
     assert config.load().assisted
     assert f'"/p/{proj.slug}/s/{sid}/polish"' in client.get(f"/p/{proj.slug}/s/{sid}").text
     client.post("/setup/assisted", data={})
     assert not config.load().assisted
+
+
+@pytest.mark.parametrize("lang, words", [
+    ("pt_BR", ["frases escritas por ela", "ficam marcadas", "declaração de uso de IA", "revistas restringem"]),
+    ("es", ["frases escritas por ella", "quedan marcadas", "declaración de uso de IA", "revistas restringen"]),
+    ("en", ["sentences it wrote", "stay marked", "AI use declaration", "journals restrict"])])
+def test_assisted_mode_warns_before_and_while_it_is_on(client, intro, lang, words):
+    cfg = config.load()
+    cfg.lang = lang
+    config.save(cfg)
+    proj, sid = intro
+    pages = ["/", "/setup", f"/p/{proj.slug}/s/{sid}", f"/p/{proj.slug}/prepare", f"/p/{proj.slug}/export"]
+    assert not any("assisted-on" in client.get(p).text for p in pages)
+
+    asked = client.post("/setup/assisted", data={"on": "1"})
+    assert not config.load().assisted  # asked only: the mode is still off
+    warning = " ".join(re.sub(r"<[^>]+>", " ", asked.text).split())
+    assert all(w in warning for w in words), warning
+    button = re.search(r"<button[^>]*hx-vals='([^']+)'", asked.text).group(1)
+    assert "<html" not in asked.text and json.loads(button) == {"on": "1", "confirmed": "1"}
+
+    back = client.post("/setup/assisted", data=json.loads(button)).headers["HX-Redirect"]
+    assert config.load().assisted and back.endswith("#assistido")
+    for p in pages:  # the reminder is on every page, with the way to turn it off
+        assert re.search(r'class="assisted-on".*?href="/setup#assistido"', client.get(p).text, re.S), p
+    client.post("/setup/assisted", data={})
+    assert not any("assisted-on" in client.get(p).text for p in pages)
 
 
 FINDING = {"excerpt": "reduz pela metade a mortalidade", "rotulo": "Exagero", "prioridade": "alta",
