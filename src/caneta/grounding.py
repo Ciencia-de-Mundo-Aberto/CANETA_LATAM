@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from .i18n import tr
 from .references import CITE_RE, cited_keys
 from .sections import fold
 
@@ -242,32 +243,31 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
     """Findings for one section (no-LLM review and pre-approval check)."""
     out: list[dict] = []
     for key in sorted(set(cited_keys(text)) - known_keys):
-        out.append(finding("1", f"@{key}", f"A citação @{key} não está nas referências do projeto.", "alta",
-                           "Erro", "Adicione a referência pela busca (MCP) ou pelo material, ou remova a citação."))
+        out.append(finding("1", f"@{key}", tr("check_unknown", key=key), "alta",
+                           "Erro", tr("check_unknown_do")))
     for s in [s for s in sentences(text) if loose_citations(s)][:8]:
         cites = loose_citations(s)
         ties = [(c, project_keys(c, refs or [])) for c in cites]
         hints = [f"{c}: use [{'; '.join('@' + k for k in keys)}]" for c, keys in ties if keys]
-        out.append(finding("11", s[:160], f"Citação escrita como texto: {'; '.join(cites)}. Assim ela não entra na lista "
-                           "de referências nem é conferida.", "média", "Erro",
-                           "; ".join(hints) or "Traga a referência pela busca ou por um .bib e cite com [@chave]."))
+        out.append(finding("11", s[:160], tr("check_loose", cites="; ".join(cites)), "média", "Erro",
+                           "; ".join(hints) or tr("check_loose_do")))
     if kind in ("intro", "discussion", "results") or intro_or_discussion:
         for s in unsupported_claims(text, material_text)[:8]:
-            out.append(finding("3", s[:160], "Afirmação que pede evidência, sem citação nem apoio no material.",
+            out.append(finding("3", s[:160], tr("check_claim"),
                                "média", "Evidência insuficiente",
-                               "Cite uma fonte encontrada pela busca ou marque como lacuna."))
+                               tr("check_claim_do")))
     for m in PLACEHOLDER.finditer(text):
-        out.append(finding("5", m.group(0), "Pendência no texto.", "baixa", "Imprecisão", "Resolva antes de submeter."))
+        out.append(finding("5", m.group(0), tr("check_pending"), "baixa", "Imprecisão", tr("check_pending_do")))
     if text.strip() and ends_mid_sentence(text):
         last = text.strip().splitlines()[-1][-80:]
-        out.append(finding("6", last, "A seção parece terminar no meio de uma frase.", "alta", "Erro"))
+        out.append(finding("6", last, tr("check_cut"), "alta", "Erro"))
     for title in empty_headings(text):
-        out.append(finding("7", title, "Título sem conteúdo.", "média", "Estrutura"))
+        out.append(finding("7", title, tr("check_heading"), "média", "Estrutura"))
     if word_limit:
         words = count_words(without_keywords(text))
         if words > word_limit:
-            out.append(finding("10", text.strip()[:60], f"{words} palavras; o limite da revista é {word_limit}.",
-                               "baixa", "Estrutura", "Considere encurtar."))
+            out.append(finding("10", text.strip()[:60], tr("check_limit", n=words, limit=word_limit),
+                               "baixa", "Estrutura", tr("check_limit_do")))
     return out
 
 
@@ -286,7 +286,6 @@ def check_numbers_against_fulltext(text: str, fulltexts: dict[str, str]) -> list
             body = set().union(*(numbers_in(fulltexts[k]) for k in keys))
             missing = [n.strip() for n in nums if not number_values(n) & body]
             if missing:
-                out.append(finding("4", s[:160], f"Número(s) {', '.join(missing)} não encontrado(s) no texto completo "
-                                   f"de {', '.join('@' + k for k in keys)}.", "média", "Imprecisão",
-                                   f"Confira no artigo citado ou marque {UNVERIFIED_MARK}."))
+                out.append(finding("4", s[:160], tr("check_number", numbers=", ".join(missing), keys=", ".join("@" + k for k in keys)), "média", "Imprecisão",
+                                   tr("check_number_do", mark=UNVERIFIED_MARK)))
     return out
