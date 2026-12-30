@@ -72,8 +72,7 @@ window.caneta = (function () {
   });
 
   // a failed click must never be silent (a 404 once left every review button doing nothing)
-  document.addEventListener("htmx:responseError", (e) => {
-    const msg = (document.body.dataset.requestFailed || "Erro {status}").replace("{status}", e.detail.xhr.status);
+  function notify(msg, stays) {
     let toast = document.getElementById("toast");
     if (!toast) {
       toast = document.createElement("div");
@@ -84,11 +83,26 @@ window.caneta = (function () {
     toast.textContent = msg;
     toast.hidden = false;
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { toast.hidden = true; }, 8000);
+    if (!stays) toast._t = setTimeout(() => { toast.hidden = true; }, 8000);
+  }
+  document.addEventListener("htmx:responseError", (e) => {
+    const xhr = e.detail.xhr, data = document.body.dataset;
+    if (!isDirty) return notify((data.requestFailed || "Erro {status}").replace("{status}", xhr.status));
+    const plain = (xhr.getResponseHeader("content-type") || "").startsWith("text/plain");
+    notify(`${data.saveFailed} (${plain ? xhr.responseText : xhr.status})`, true);
+  });
+  // no answer at all: the CANETA window was closed, or it stopped
+  document.addEventListener("htmx:sendError", () => {
+    notify(isDirty ? document.body.dataset.saveFailed : document.body.dataset.serverGone, isDirty);
   });
 
   let isDirty = false;
-  function dirty(v) { isDirty = v; }
+  function dirty(v) {
+    const toast = document.getElementById("toast"), status = document.getElementById("save-status");
+    if (v && status) status.textContent = "";  // "saved" is no longer true
+    if (!v && isDirty && toast) toast.hidden = true;
+    isDirty = v;
+  }
 
   function fillSelection(form) {
     const field = form.querySelector("[name=selection]");

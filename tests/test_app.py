@@ -112,6 +112,16 @@ def test_refused_checkpoint_says_why(client):
     assert r.status_code == 400 and "zip" in r.text
 
 
+def test_save_that_fails_is_not_reported_as_saved(client):
+    proj = store.create("Falha ao salvar")
+    sid = proj.sections[1].id
+    page = client.get(f"/p/{proj.slug}/s/{sid}").text
+    assert "data-save-failed=" in page and "data-server-gone=" in page
+    proj.set_state(sid, "approved")  # approved in another tab
+    r = client.post(f"/p/{proj.slug}/s/{sid}/save", data={"text": "Texto novo."})
+    assert r.status_code == 409 and r.headers["content-type"].startswith("text/plain") and r.text
+
+
 def test_one_task_per_section_and_stale_findings(client, fake, monkeypatch):
     import threading
 

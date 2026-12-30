@@ -257,6 +257,8 @@
  "reject_hint": "Discorda do apontamento: informe o motivo (fica registrado).",
  "defer_hint": "Deixa para depois, sem mudar o texto.",
  "request_failed": "Não foi possível concluir a ação (erro {status}). Recarregue a página e tente de novo.",
+ "server_gone": "A CANETA não respondeu. Abra a CANETA de novo e repita a ação.",
+ "save_failed": "O texto ainda não foi salvo. Não feche nem recarregue esta página: abra a CANETA de novo e clique em Salvar aqui. Se não funcionar, copie o texto antes de sair.",
  "accept_ai_fix": "Concordo (corrigir com IA)",
  "accept_ai_fix_hint": "A IA reescreve o trecho para resolver o apontamento. Você vê a mudança (diff) e aceita ou descarta; ao aceitar, o apontamento fica como editado.",
  "proposal_review_fix": "Correção do apontamento",

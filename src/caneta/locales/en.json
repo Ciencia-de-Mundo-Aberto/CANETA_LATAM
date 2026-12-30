@@ -257,6 +257,8 @@
  "reject_hint": "You disagree: give the reason (it is recorded).",
  "defer_hint": "Leaves it for later, without changing the text.",
  "request_failed": "The action could not be completed (error {status}). Reload the page and try again.",
+ "server_gone": "CANETA did not respond. Open CANETA again and repeat the action.",
+ "save_failed": "The text has not been saved yet. Do not close or reload this page: open CANETA again and click Save here. If that does not work, copy the text before leaving.",
  "accept_ai_fix": "Agree (fix with AI)",
  "accept_ai_fix_hint": "The AI rewrites the passage to address the finding. You see the change (diff) and accept or discard it; once accepted, the finding is marked edited.",
  "proposal_review_fix": "Fix for the review finding",

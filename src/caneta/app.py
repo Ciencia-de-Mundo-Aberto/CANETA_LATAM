@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -244,7 +244,8 @@ def create_app(token: str | None = None) -> FastAPI:
         try:
             proj.write_section(sid, text, "edicao do autor")
         except Exception as exc:  # noqa: BLE001
-            return HTMLResponse(f"<span class='err'>{exc}</span>")
+            # an error status, so the page keeps the text marked as unsaved and warns the author
+            return PlainTextResponse(str(exc), status_code=409)
         t = i18n.translator(config.load().lang)
         return HTMLResponse(f"<span class='ok'>{t('saved')}</span>")
 

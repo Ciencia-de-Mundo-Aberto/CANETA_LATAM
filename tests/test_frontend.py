@@ -55,3 +55,20 @@ def test_workspace_loads_the_sanitizer_before_the_editor():
     page = (STATIC.parent / "templates" / "workspace.html").read_text(encoding="utf-8")
     assert 0 < page.index("vendor/purify.min.js") < page.index("vendor/easymde.min.js")
     assert "DOMPurify" in (STATIC / "vendor" / "purify.min.js").read_text(encoding="utf-8")[:200]
+
+
+def test_failed_save_warns_and_stays_until_saved():
+    result = run("""
+const status = element("save-status"), seen = [];
+status.textContent = "salvo";
+const look = () => { const t = elements.toast; seen.push(t && !t.hidden ? t.textContent : null); };
+let timers = 0; globalThis.setTimeout = () => { timers += 1; }; globalThis.clearTimeout = () => {};
+type("texto novo");
+fire("htmx:sendError", {}); look();
+fire("htmx:responseError", { xhr: { status: 409, responseText: "disco cheio", getResponseHeader: () => "text/plain" } }); look();
+const timersWhileUnsaved = timers;
+fire("htmx:afterRequest", { successful: true, elt: { querySelector: () => editor } }); look();
+fire("htmx:sendError", {}); look();
+console.log(JSON.stringify({ seen, status: status.textContent, timersWhileUnsaved }));""")
+    assert result["seen"] == ["não salvo", "não salvo (disco cheio)", None, "sem resposta"]
+    assert result["status"] == "" and result["timersWhileUnsaved"] == 0
