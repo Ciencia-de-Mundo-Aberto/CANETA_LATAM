@@ -35,7 +35,7 @@ Toda citação e toda afirmação vêm de **fontes abertas encontradas** (SciELO
 4. **A forma pertence ao autor.** A formatação é programável e reproduzível (pandoc), e nunca fica presa a um formato proprietário.
 5. **Revisão é necessária; monopólio sobre ela, não.** Os revisores da CANETA apontam, citando o trecho exato, e **o autor decide** cada apontamento.
 6. **Erro é estado, não pecado.** Cada versão de cada seção fica guardada e pode ser restaurada. Corrigir à vista de todos é parte do método.
-7. **IA opcional, transparente e substituível.** É possível usar a CANETA sem nenhum modelo de linguagem. Quando há IA, o autor escolhe qual (paga, gratuita ou local), e cada uso fica registrado. A IA escreve e revisa; quem busca as fontes é a própria CANETA, para que se saiba exatamente o que o modelo viu.
+7. **IA opcional, transparente e substituível.** É possível usar a CANETA sem nenhum modelo de linguagem. Quando há IA, o autor escolhe qual (paga, gratuita ou local), e cada uso fica registrado. A IA aponta e pergunta; **quem escreve é o autor**. Pedir texto à IA é um modo à parte, desligado por padrão, e o que ela escreve fica marcado. Quem busca as fontes é a própria CANETA, para que se saiba exatamente o que o modelo viu.
 8. **Soberania latino-americana.** Os dados ficam com o autor: a CANETA roda no computador dele. As fontes priorizadas são as da nossa região, e a interface fala português, espanhol e inglês.
 9. **Abertura irreversível.** O código é **AGPL-3.0**: quem oferecer a CANETA como serviço precisa abrir suas modificações. Os textos são **CC BY 4.0**.
 
