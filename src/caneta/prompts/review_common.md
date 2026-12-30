@@ -10,7 +10,7 @@ $abstract_block
 
 ## Regras
 1. Cada apontamento cita um trecho LITERAL da seção no campo "excerpt" (copie exatamente, com pelo menos 8 caracteres e sem reticências). Apontamentos sem trecho literal são descartados.
-2. Um problema por apontamento; no máximo 8 apontamentos, os mais importantes primeiro.
+2. Um problema por apontamento; no máximo $max_findings apontamentos, os mais importantes primeiro.
 3. Não invente referências, dados, números nem fatos. Se faltar evidência, diga qual evidência falta.
 4. Em "pergunta", faça ao autor UMA pergunta concreta, que só quem fez a pesquisa sabe responder e cuja resposta resolva o problema (o número, a comparação, o critério, a fonte, o que a palavra quer dizer ali). Não pergunte se ele quer melhorar o texto.
 5. $writing_rule

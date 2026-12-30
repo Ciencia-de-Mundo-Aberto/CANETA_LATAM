@@ -306,7 +306,8 @@ def create_app(token: str | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ review
     @app.post("/p/{slug}/s/{sid}/review", response_class=HTMLResponse)
-    def section_review(request: Request, slug: str, sid: str, adversary: str = Form(""), text: str = Form(None)):
+    def section_review(request: Request, slug: str, sid: str, adversary: str = Form(""), reader: str = Form(""),
+                       text: str = Form(None)):
         busy = jobs.running(section_key(slug, sid))
         if busy:  # one task per section: a second click shows the running one
             return job_response(request, busy)
@@ -314,7 +315,8 @@ def create_app(token: str | None = None) -> FastAPI:
         autosave(proj, sid, text)
 
         def work(job):
-            data = rounds.run_round(proj, sid, provider(), include_adversary=bool(adversary), on_log=job.say)
+            data = rounds.run_round(proj, sid, provider(), include_adversary=bool(adversary),
+                                    include_reader=bool(reader), on_log=job.say)
             # the query string forces a real reload (a hash-only change would just scroll)
             job.next_url = f"/p/{slug}/s/{sid}?rodada={data['round']}#revisao"
 

@@ -23,6 +23,7 @@ from .schemas import (
     ACCEPTED,
     DEFERRED,
     EDITED,
+    MAX_FINDINGS,
     OPEN,
     RANK,
     REJECTED,
@@ -116,13 +117,17 @@ MAY_EDIT = ('Proponha "edit" apenas quando a correção for local e certa; "find
             "devem ser preservadas em qualquer edição proposta.")
 
 
+def _cap(role: str) -> int:
+    return ROLES[role].get("max_findings", MAX_FINDINGS)
+
+
 def build_prompt(project: Project, section_id: str, role: str, text: str, assisted: bool = False) -> str:
     extra = ""
     if role == "referencias":
         extra = "## Referências citadas nesta seção\n" + cited_reference_block(project, text)
     return prompts.render(
         "review_common", role_label=ROLES[role]["label"], role_instructions=prompts.render(f"role_{role}"),
-        writing_rule=MAY_EDIT if assisted else ASK_ONLY, extra_block=extra, section_text=text,
+        writing_rule=MAY_EDIT if assisted else ASK_ONLY, max_findings=_cap(role), extra_block=extra, section_text=text,
         **_context(project, section_id))
 
 
@@ -170,7 +175,7 @@ def make_groups(findings: list[dict], number: int) -> list[dict]:
 
 # ------------------------------------------------------------------ running a round
 def run_round(project: Project, section_id: str, provider: Provider, roles: list[str] | None = None,
-              include_adversary: bool = False, on_log=None) -> dict:
+              include_adversary: bool = False, include_reader: bool = False, on_log=None) -> dict:
     sec = project.section(section_id)
     text = project.read_section(section_id)
     if not text.strip():
@@ -202,7 +207,7 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
 
     # 2) AI reviewers in parallel
     if not isinstance(provider, NullProvider):
-        chosen = roles or roles_for(sec.kind, include_adversary)
+        chosen = roles or roles_for(sec.kind, include_adversary, include_reader)
         assisted = config.load().assisted
 
         def one(role: str):
@@ -219,7 +224,7 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
                     write_json(folder / "outputs" / f"{role}.error.json", {"error": res.error, "raw": res.text[-2000:]})
                     log(f"[{role}] falhou: {res.error}")
                     continue
-                kept, discarded = anchoring.screen((res.data or {}).get("findings"), text, role)
+                kept, discarded = anchoring.screen((res.data or {}).get("findings"), text, role, cap=_cap(role))
                 if not assisted:  # whatever the model sent, only its questions reach the author
                     kept = [anchoring.ask_only(f, text) for f in kept]
                 verdicts[role] = (res.data or {}).get("parecer")

@@ -11,6 +11,7 @@ ROLES: dict[str, dict] = {
     "metodologo": {"label": "Metodólogo — rigor", "default": True, "kinds": METHOD_REVIEW_KINDS},
     "referencias": {"label": "Referências — fundamentação", "default": True, "kinds": None},
     "adversario": {"label": "Adversário — objeções fortes", "default": False, "kinds": None},
+    "leitor": {"label": "Leitor — frase a frase", "default": False, "kinds": None, "max_findings": 20},
 }
 LABELS = ("Erro", "Inconsistência", "Exagero", "Imprecisão", "Evidência insuficiente", "Clareza", "Estrutura")
 PRIORITIES = ("crítica", "alta", "média", "baixa")
@@ -50,10 +51,11 @@ def norm(text) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
 
-def roles_for(kind: str, include_adversary: bool = False) -> list[str]:
+def roles_for(kind: str, include_adversary: bool = False, include_reader: bool = False) -> list[str]:
+    asked = {"adversario": include_adversary, "leitor": include_reader}
     out = []
     for role, spec in ROLES.items():
-        if role == "adversario" and not include_adversary:
+        if not asked.get(role, True):
             continue
         if spec["kinds"] is None or kind in spec["kinds"]:
             out.append(role)

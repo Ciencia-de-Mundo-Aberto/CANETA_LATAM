@@ -104,3 +104,20 @@ def test_spelling_corrections_do_not_need_assisted_mode(intro):
     group = {"roles": ["gramatica"], "edit": {"find": "a", "replace": "b"}}
     assert rounds.offered_edit(group) == group["edit"]
     assert rounds.offered_edit({**group, "roles": ["editor"]}) is None
+
+
+def test_reading_sentence_by_sentence_is_one_more_reviewer(client, intro, fake, monkeypatch):
+    proj, sid = intro
+    text = " ".join(f"A frase número {n:02d} fala de um valor alto." for n in range(30))
+    proj.write_section(sid, text, "autor")
+    reader = {"parecer": "revisar", "findings": [
+        {"excerpt": f"número {n:02d} fala de um valor alto", "rotulo": "Clareza", "prioridade": "baixa",
+         "descricao": "Alto quanto?", "pergunta": "Alto comparado a quê?"} for n in range(30)]}
+    provider = with_ai(monkeypatch, fake(replies={"lê a seção frase a frase": reader}))
+    assert 'name="reader"' in client.get(f"/p/{proj.slug}/s/{sid}").text
+    monkeypatch.setattr(rounds, "make_groups", lambda findings, number: [
+        {**f, "state": "aberto"} for f in findings])  # such similar sentences would be merged
+    assert not rounds.run_round(proj, sid, provider)["groups"]
+    found = rounds.run_round(proj, sid, provider, include_reader=True)["groups"]
+    assert len(found) == 20 and {f["role"] for f in found} == {"leitor"}  # it reads more, so it may point out more
+    assert "Não transforme os tópicos em texto" in provider.prompts[-1] + provider.prompts[-2] + provider.prompts[-3]

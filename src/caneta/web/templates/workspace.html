@@ -78,6 +78,7 @@
     <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/review" hx-target="#job" hx-include="#editor">
       <h4>🔎 {{ t('tool_review') }}</h4>
       <p class="small">{{ t('tool_review_desc') }}</p>
+      <label class="small"><input type="checkbox" name="reader" value="1"> {{ t('with_reader') }}</label>
       <label class="small"><input type="checkbox" name="adversary" value="1"> {{ t('with_adversary') }}</label>
       <button>{{ t('run_review') }}</button>
     </form>
