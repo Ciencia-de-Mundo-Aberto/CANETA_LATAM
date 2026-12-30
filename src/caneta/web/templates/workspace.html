@@ -73,6 +73,7 @@
   </section>
 
   <aside class="tools">
+    {% if cfg.provider == 'nvidia-nim' %}<p class="notice warn small">{{ t('nim_in_use') }}</p>{% endif %}
     <h3>{{ t('next_steps') }}</h3>
     {% if sec.state != 'approved' %}
     <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/review" hx-target="#job" hx-include="#editor">

@@ -15,7 +15,7 @@
   <input type="hidden" name="lang" value="{{ cfg.lang }}">
   <h2>1. {{ t('setup_mode') }}</h2>
   <div class="cards four">
-    {% for g, icon in [('paid','💳'),('free','🆓'),('local','💻'),('none','✋')] %}
+    {% for g, icon in [('paid','💳'),('local','💻'),('free','🧪'),('none','✋')] %}
     <label class="card choice" :class="group == '{{ g }}' && 'selected'">
       <input type="radio" name="group" value="{{ g }}" x-model="group" @change="provider = {'paid':'{{ 'claude-cli' if clis.claude else ('codex-cli' if clis.codex else 'anthropic-api') }}','free':'nvidia-nim','local':'ollama','none':'none'}[group]">
       <h3>{{ icon }} {{ t('group_' ~ g) }}</h3>
@@ -44,6 +44,7 @@
     <template x-if="['anthropic-api','openai-api','nvidia-nim'].includes(provider)">
       <label>{{ t('api_key') }} <input type="password" name="api_key" autocomplete="off" placeholder="{{ t('api_key_ph') }}"></label>
     </template>
+    <div class="notice warn" x-show="provider == 'nvidia-nim'">{{ t('nim_trial') | safe }}</div>
     <p class="help" x-show="provider == 'nvidia-nim'">{{ t('nim_help') | safe }}</p>
     <p class="help" x-show="provider == 'ollama'">{{ t('ollama_help') | safe }}</p>
     <p class="help" x-show="provider == 'codex-free'">{{ t('codex_free_help') | safe }}</p>

@@ -26,7 +26,7 @@ PROVIDERS: dict[str, dict] = {
                       "default_model": "claude-haiku-5-5", "key_url": "https://console.anthropic.com/settings/keys"},
     "openai-api": {"group": "paid", "label": "API OpenAI (chave)", "needs_key": True,
                    "default_model": "gpt-6-luna", "key_url": "https://platform.openai.com/api-keys"},
-    "nvidia-nim": {"group": "free", "label": "NVIDIA NIM (chave gratuita)", "needs_key": True,
+    "nvidia-nim": {"group": "free", "label": "NVIDIA NIM (chave de teste)", "needs_key": True,
                    "default_model": "nvidia/nemotron-3.5-lightning-30b-a3b", "base_url": NIM_URL,
                    "key_url": "https://build.nvidia.com", "model_filter": "nemotron"},
     "codex-free": {"group": "free", "label": "Codex CLI com conta gratuita do ChatGPT", "needs_key": False,
