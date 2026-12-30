@@ -1,0 +1,19 @@
+<form class="card" hx-post="/p/{{ proj.slug }}/journal" hx-target="#job">
+  <input type="hidden" name="journal_id" value="{{ j.id }}">
+  <h3>{% if n is defined and n %}{{ n }}. {% endif %}{{ j.name }}</h3>
+  <p class="small muted">{{ j.publisher }} · <span data-country="{{ j.country }}">{{ j.country }}</span></p>
+  <span id="{{ slot }}-{{ j.id }}">{% set st = j %}{% include "partials/journal_badge.html" %}</span>
+  {% if j.words %}<p class="small"><strong>{{ t('journal_why') }}</strong> {{ j.words | join(', ') }}</p>{% endif %}
+  <p class="small muted">
+    {% if j.languages %}{{ t('journal_languages') }} {% for l in j.languages %}<span data-language="{{ l }}">{{ l }}</span>{{ ', ' if not loop.last }}{% endfor %}<br>{% endif %}
+    {% if j.weeks %}{{ t('journal_weeks', n=j.weeks) }}<br>{% endif %}
+    {% if j.keywords %}{{ t('journal_topics') }} {{ j.keywords | join(', ') }}<br>{% endif %}
+    {% if j.qualis and j.qualis != 'não classificado' %}{{ t('journal_qualis', stratum=j.qualis, years=j.qualis_years) }}{% endif %}
+  </p>
+  <p class="small">
+    {% if j.url %}<a href="{{ j.url }}" target="_blank" rel="noopener">{{ t('journal_site') }}</a> · {% endif %}
+    {% if j.guidelines %}<a href="{{ j.guidelines }}" target="_blank" rel="noopener">{{ t('journal_guidelines') }}</a> · {% endif %}
+    <a href="{{ j.evidence }}" target="_blank" rel="noopener">{{ t('evidence_doaj') if 'doaj.org' in j.evidence else t('evidence_journal') }}</a>
+  </p>
+  <button>{{ t('choose_journal') }}</button>
+</form>

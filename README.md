@@ -76,9 +76,10 @@ uv tool uninstall caneta
   - O programa só mostra um trecho depois de encontrá-lo na fonte. Se ele apoia ou não a frase é a leitura da IA, e a citação é escolha sua.
   - A IA **nunca** gera dados bibliográficos. Citações inventadas são removidas automaticamente.
 - **Escolha da revista.**
-  - A CANETA sugere as 5 revistas mais próximas do seu texto, entre 118 revistas Diamond (com Qualis 2021-2024, citações e escopo). Também dá para escolher qualquer outra.
-  - O template é baixado do site da própria revista.
-  - Opcionalmente, a **busca por significado** (embeddings multilíngues locais, ≈0,5 GB, ativada em Configurações) melhora as sugestões entre português, espanhol e inglês.
+  - A CANETA sugere as revistas gratuitas mais próximas do seu texto e diz por quê. Quando nenhuma é próxima, ela diz isso.
+  - Cada revista mostra a prova de que é gratuita: conferida no DOAJ, com a data, dita só pela própria revista ou não confirmada. O Qualis aparece ao lado e não muda a ordem.
+  - Em 118 revistas, o template é baixado do site da própria revista.
+  - A mesma indicação funciona numa página web, sem instalar nada e sem o texto sair do navegador. Veja [como a indicação funciona](docs/indicacao-de-revistas.md).
 - **Exportação.**
   - **Word:** usa o template da revista. Equações LaTeX viram equações nativas do Word, numeradas.
   - **LaTeX (`.zip`):** usa o template LaTeX da revista quando ela tem um, com `references.bib` e `\citep`/`\citet`.
@@ -94,13 +95,13 @@ uv tool uninstall caneta
 | Modo | Opções | Modelo recomendado |
 |---|---|---|
 | **Pago** | Claude CLI, Codex CLI (se você já usa), chave da API Anthropic, chave da API OpenAI | `claude-haiku-5-5`, `gpt-6-luna` |
-| **Gratuito** | NVIDIA NIM (chave gratuita em [build.nvidia.com](https://build.nvidia.com); botão **Testar modelos** para os Nemotron), Codex CLI com conta gratuita do ChatGPT | `nvidia/nemotron-3.5-lightning-30b-a3b`, `gpt-6-luna` |
-| **Local** | Ollama, se você tiver hardware | o que você instalar |
+| **Gratuito no seu computador** (recomendado) | Ollama, se você tiver hardware. Nada sai da sua máquina | o que você instalar |
+| **Gratuito na nuvem, para testar** | Codex CLI com conta gratuita do ChatGPT; NVIDIA NIM, com a chave de teste de [build.nvidia.com](https://build.nvidia.com) (botão **Testar modelos** para os Nemotron) | `gpt-6-luna`, `nvidia/nemotron-3.5-lightning-30b-a3b` |
 | **Sem IA** | A escrita é sua; a CANETA busca citações, sugere revistas, verifica a fundamentação e corrige a gramática (LanguageTool) | — |
 
 A própria CANETA busca as fontes e as coloca no texto enviado ao modelo. Por isso **qualquer provedor** funciona do mesmo jeito, e sabemos exatamente o que o modelo viu.
 
-**Privacidade:** com provedores na nuvem e o LanguageTool público, o texto da seção sai da sua máquina. Para trabalhos sensíveis, use o Ollama ou o modo sem IA.
+**Privacidade:** com provedores na nuvem e o LanguageTool público, o texto da seção sai da sua máquina. Para trabalhos sensíveis, use o Ollama ou o modo sem IA. A chave gratuita da NVIDIA é só para teste: os [termos](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) proíbem enviar informação confidencial, e um artigo não publicado costuma ser.
 
 ### Estrutura do repositório
 
@@ -109,7 +110,8 @@ src/caneta/              aplicativo (FastAPI + htmx, roda localmente)
 packages/latam-oa-mcp/   servidor MCP de busca em fontes abertas (SciELO, DOAJ, LA Referencia, Oasisbr)
 install.ps1, install.sh  instaladores de um comando (baixam deste repositório)
 packaging/               instalador gráfico do Windows (.exe) e lançadores .bat/.command
-scripts/                 geração do release e dos dados de revistas
+scripts/                 geração do release, da lista de revistas e da página web
+web/                     página web da indicação de revistas (estática, sem servidor)
 tests/                   testes (pytest)
 ```
 
@@ -144,6 +146,7 @@ Veja [CONTRIBUTING.md](CONTRIBUTING.md). Para citar a CANETA, use o [CITATION.cf
 - **Código:** [AGPL-3.0](LICENSE). Quem oferecer a CANETA como serviço precisa abrir suas modificações.
 - **Textos** (manifesto, documentação): [CC BY 4.0](LICENSE-docs).
 - **Estilos CSL:** CC BY-SA 3.0.
+- **Dados de revistas:** metadados do [DOAJ](https://doaj.org), CC0 1.0. Veja [`src/caneta/data/journals`](src/caneta/data/journals/README.md).
 - **Bibliotecas web incluídas:** licenças em [`src/caneta/web/static/vendor/LICENSES.md`](src/caneta/web/static/vendor/LICENSES.md).
 - Os **templates das revistas não são redistribuídos.** São baixados do site de cada revista quando você a escolhe.
 
@@ -156,8 +159,8 @@ CANETA es un asistente **abierto** de escritura científica, **sección por secc
 - Importa un artículo (`.docx`, `.odt`, `.md`, `.tex` o el `.zip` de un proyecto LaTeX) o empieza desde cero.
 - Cada sección se revisa de forma independiente. Los revisores citan el fragmento exacto y tú decides cada observación.
 - Las citas vienen de **SciELO**, **DOAJ** y **LA Referencia**; la IA nunca las inventa.
-- Sugiere las 5 revistas más cercanas a tu texto y exporta a Word o LaTeX con su plantilla.
-- La IA es opcional: de pago (Claude, Codex), gratuita (NVIDIA NIM, Codex gratuito), local (Ollama) o **sin IA**.
+- Sugiere las revistas gratuitas más cercanas a tu texto, con la fecha en que DOAJ confirmó la gratuidad, y exporta a Word o LaTeX.
+- La IA es opcional: local y gratuita (Ollama), de pago (Claude, Codex), gratuita para probar (Codex gratuito, NVIDIA NIM, nunca con texto confidencial) o **sin IA**.
 
 **Instalación:**
 - **Windows:** descarga `CANETA-Instalador-Windows.exe` en [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest), o ejecuta `irm https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.ps1 | iex`.
@@ -171,8 +174,8 @@ CANETA is an **open** scientific writing assistant that works **one section at a
 - Import a paper (`.docx`, `.odt`, `.md`, `.tex` or a LaTeX project `.zip`) or start from scratch.
 - Each section is reviewed independently. Reviewers quote the exact passage and you decide each finding.
 - Citations come from **SciELO**, **DOAJ** and **LA Referencia** and are never invented by the AI.
-- It suggests the 5 closest journals and exports to Word or LaTeX with the journal's template.
-- AI is optional: paid (Claude, Codex), free (NVIDIA NIM, free Codex), local (Ollama) or **no AI**.
+- It suggests the free journals closest to your text, with the date DOAJ confirmed they charge nothing, and exports to Word or LaTeX.
+- AI is optional: local and free (Ollama), paid (Claude, Codex), free for trying out (free Codex, NVIDIA NIM, never with confidential text) or **no AI**.
 
 **Install:**
 - **Windows:** download `CANETA-Instalador-Windows.exe` from [Releases](https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/releases/latest) (see the [Code signing policy](CODE_SIGNING.md) for verification, privacy and uninstalling), or run `irm https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM/main/install.ps1 | iex`.

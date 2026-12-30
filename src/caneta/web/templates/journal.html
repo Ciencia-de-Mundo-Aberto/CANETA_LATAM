@@ -2,37 +2,47 @@
 {% block body %}
 <h1>{{ t('journal_title') }}</h1>
 <p>{{ t('journal_intro') }}</p>
-{% if proj.journal %}<div class="notice ok">{{ t('current_journal') }}: <strong>{{ proj.journal.name }}</strong> ({{ proj.journal.qualis or '—' }})</div>{% endif %}
+{% if proj.journal %}<div class="notice ok">{{ t('current_journal') }}: <strong>{{ proj.journal.name }}</strong>
+  {% if chosen %}<span id="chosen-{{ chosen.id }}">{% set st = chosen %}{% include "partials/journal_badge.html" %}</span>{% endif %}</div>{% endif %}
 <div id="job"></div>
 
 <h2>{{ t('top5') }}</h2>
-{% if not semantic_on %}<div class="notice warn small">{{ t('semantic_tip', size=SEMANTIC_SIZE) }} <a href="/setup#recursos">{{ t('semantic_tip_link') }}</a></div>{% endif %}
-{% if not ranked %}<p class="muted">{{ t('no_ranking') }}</p>{% endif %}
+<form class="row" method="get">
+  <label>{{ t('journal_region') }}
+    <select name="region" onchange="this.form.submit()">
+      {% for r in ['la', 'ib', 'all'] %}<option value="{{ r }}" {{ 'selected' if region == r }}>{{ t('region_' ~ r) }}</option>{% endfor %}
+    </select></label>
+</form>
+{% if found.level == 'short' %}<p class="muted">{{ t('no_ranking') }}</p>
+{% elif found.level == 'none' %}<div class="notice warn">{{ t('journal_none') }}</div>
+{% elif found.level == 'weak' %}<div class="notice warn">{{ t('journal_weak') }}</div>{% endif %}
+{% set ids = (found.results + ([chosen] if chosen else []) + named) | map(attribute='id') | unique | list %}
+{% if ids %}<p hx-get="/p/{{ proj.slug }}/journal/status?{% for i in ids %}id={{ i }}&{% endfor %}" hx-trigger="load"><span class="small muted">{{ t('doaj_asking') }}</span></p>{% endif %}
 <div class="cards">
-{% for j in ranked %}
-  <form class="card" hx-post="/p/{{ proj.slug }}/journal" hx-target="#job">
-    <input type="hidden" name="journal_id" value="{{ j.id }}">
-    <h3>{{ loop.index }}. {{ j.journal }}</h3>
-    <p class="small">
-      <span class="badge">Qualis {{ j.qualis_estrato or '—' }}</span>
-      <span class="badge">{{ t('citations_2y') }} {{ j.citacoes_2anos_openalex or '—' }}</span>
-      <span class="badge">{{ j.country }}</span>
-      <span class="badge">{{ j.template_types }}</span>
-    </p>
-    <p class="small">{{ (j.escopo or '')[:380] }}{% if (j.escopo or '')|length > 380 %}…{% endif %}</p>
-    <p class="small muted">{{ t('matching_terms') }}: {{ j.terms | join(', ') }}</p>
-    <a class="small" href="{{ j.diamond_evidence_url }}" target="_blank" rel="noopener">{{ t('diamond_evidence') }}</a>
-    <button>{{ t('choose_journal') }}</button>
-  </form>
-{% endfor %}
+{% for j in found.results %}{% set n = loop.index %}{% set slot = 'found' %}{% include "partials/journal_card.html" %}{% endfor %}
 </div>
 
 <h2>{{ t('choose_other') }}</h2>
-<form class="row" hx-post="/p/{{ proj.slug }}/journal" hx-target="#job">
-  <select name="journal_id">
-    {% for j in all_journals %}<option value="{{ j.id }}">{{ j.journal }} — Qualis {{ j.qualis_estrato }} — {{ j.area.replace('_',' ') }}</option>{% endfor %}
-  </select>
-  <button>{{ t('choose_journal') }}</button>
+<form class="row" method="get">
+  <input type="hidden" name="region" value="{{ region }}">
+  <input name="q" value="{{ q }}" placeholder="{{ t('journal_search_ph') }}" aria-label="{{ t('journal_search_ph') }}" size="34">
+  <button>{{ t('journal_search') }}</button>
 </form>
-<p class="small muted">{{ t('journal_note') }}</p>
+{% if q and not named %}<p class="muted">{{ t('journal_not_found') }}</p>{% endif %}
+<div class="cards">
+{% for j in named %}{% set n = 0 %}{% set slot = 'named' %}{% include "partials/journal_card.html" %}{% endfor %}
+</div>
+<p class="small muted">{{ t('journal_list_doaj', n=meta.journals, countries=meta.countries, day=journal_day(meta.doaj_date, cfg.lang)) if meta.doaj_date else t('journal_list_own', n=meta.journals) }}
+{{ t('journal_note') }}</p>
+{% endblock %}
+{% block scripts %}
+<script>
+  for (const [kind, type] of [["country", "region"], ["language", "language"]]) {
+    const names = new Intl.DisplayNames([document.documentElement.lang], { type });
+    document.querySelectorAll(`[data-${kind}]`).forEach((el) => {
+      const code = el.dataset[kind];
+      if (code.length === 2) el.textContent = names.of(code);
+    });
+  }
+</script>
 {% endblock %}

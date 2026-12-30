@@ -3,6 +3,11 @@ settings list only shows models that can write."""
 
 from types import SimpleNamespace
 
+from fastapi.testclient import TestClient
+
+from caneta import config
+from caneta import project as store
+from caneta.app import create_app
 from caneta.llm import registry
 from caneta.llm.api_providers import NO_THINKING, OpenAICompat
 
@@ -59,3 +64,18 @@ def test_settings_list_hides_classifiers_and_embedders(monkeypatch):
                                     "nvidia/nemotron-3.5-content-safety", "meta/llama-3.3-70b"])
     monkeypatch.setattr(OpenAICompat, "client", lambda self, timeout=600: client)
     assert registry.list_models("nvidia-nim", api_key="k") == ["nvidia/nemotron-3.5-lightning-30b-a3b"]
+
+
+def test_nvidia_key_comes_with_its_limits_and_the_local_model_first():
+    client = TestClient(create_app(token="tok"))
+    client.get("/auth", params={"t": "tok"})
+    proj = store.create("Hidroides", mode="B", structure="imrad")
+    html = client.get("/setup").text
+    assert "Só para teste." in html and "proíbem enviar informação confidencial" in html
+    assert html.index('value="local"') < html.index('value="free"')
+    sid = proj.sections[0].id
+    assert "chave de teste da NVIDIA" not in client.get(f"/p/{proj.slug}/s/{sid}").text
+    cfg = config.load()
+    cfg.provider = "nvidia-nim"
+    config.save(cfg)
+    assert "chave de teste da NVIDIA" in client.get(f"/p/{proj.slug}/s/{sid}").text

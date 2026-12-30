@@ -1,0 +1,69 @@
+# Journal list and suggestion page.
+#   Every week (and when started by hand): rebuild the list of free journals from DOAJ, test it and build the page.
+#   The page is published on GitHub Pages only when the repository variable CANETA_PAGE is "on"
+#   (Settings → Secrets and variables → Actions → Variables) and Pages uses "GitHub Actions" as its source.
+# Nothing is committed: the list goes out with the page, and stays attached to the run for 90 days.
+name: Journals page
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync
+
+      # one request per journal, under DOAJ's limit of two per second; the cache keeps the answers for 8 weeks
+      - uses: actions/cache@v4
+        with:
+          path: build/doaj-articles
+          key: doaj-articles-${{ github.run_id }}
+          restore-keys: doaj-articles-
+
+      - name: Read DOAJ
+        run: |
+          echo "DAY=$(date -u +%F)" >> "$GITHUB_ENV"
+          mkdir -p build
+          curl --fail --location --retry 3 --user-agent "CANETA (+https://github.com/${{ github.repository }})" -o build/doaj.csv https://doaj.org/csv
+      - run: uv run python scripts/collect_articles.py --csv build/doaj.csv --csv-date "$DAY" --out build/articles.jsonl
+      - run: uv run python scripts/update_journals.py --csv build/doaj.csv --csv-date "$DAY" --articles build/articles.jsonl
+      - run: uv run pytest -q tests/test_journals.py tests/test_page.py
+      - run: uv run python scripts/build_site.py --out build/site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journal-list
+          path: src/caneta/data/journals/list.json
+      - uses: actions/upload-pages-artifact@v3
+        if: vars.CANETA_PAGE == 'on'
+        with:
+          path: build/site
+
+  publish:
+    if: vars.CANETA_PAGE == 'on'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

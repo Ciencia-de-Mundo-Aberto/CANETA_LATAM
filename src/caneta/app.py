@@ -9,7 +9,7 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -607,13 +607,24 @@ def create_app(token: str | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ journal
     @app.get("/p/{slug}/journal", response_class=HTMLResponse)
-    def journal_page(request: Request, slug: str):
+    def journal_page(request: Request, slug: str, region: str = "la", q: str = ""):
         proj = store.load(slug)
         text = proj.title + "\n" + "\n".join(proj.read_section(s.id) for s in proj.sections
                                              if s.kind in ("abstract", "intro", "conclusion"))
-        return render(request, "journal.html", proj=proj, ranked=journals.match(text, k=5),
-                      all_journals=sorted(journals.load_index(), key=lambda r: r["journal"]),
-                      semantic_on=semantic.enabled(), SEMANTIC_SIZE=extras.SEMANTIC_SIZE)
+        chosen = journals.get((proj.journal or {}).get("id", ""))
+        return render(request, "journal.html", proj=proj, found=journals.suggest_for(text, k=5, region=region),
+                      region=region, q=q, named=journals.find(q), chosen=chosen, meta=journals.meta(),
+                      journal_day=journals.day)
+
+    @app.get("/p/{slug}/journal/status", response_class=HTMLResponse)
+    def journal_status(request: Request, slug: str, id: list[str] = Query(default=[])):
+        """The page shows the status of the list at once; this asks DOAJ and updates each journal on the screen."""
+        rows = [r for r in map(journals.get, dict.fromkeys(id[:30])) if r]
+        try:
+            now = journals.doaj_status(rows)
+        except Exception:  # noqa: BLE001 - no network, DOAJ down or changed: the dated list still stands
+            now = None
+        return render(request, "partials/journal_status.html", rows=rows, now=now, journal_day=journals.day)
 
     @app.post("/p/{slug}/journal", response_class=HTMLResponse)
     def journal_choose(request: Request, slug: str, journal_id: str = Form(...)):
@@ -623,7 +634,9 @@ def create_app(token: str | None = None) -> FastAPI:
             return to(f"/p/{slug}/journal")
         proj.data["journal"] = journals.profile(row)
         proj.save()
-        proj.log("journal_chosen", journal=row["journal"])
+        proj.log("journal_chosen", journal=row["name"])
+        if not journals.template_sources(journal_id):
+            return to(f"/p/{slug}/export")
 
         def work(job):
             job.say("Baixando o template do site da revista…")

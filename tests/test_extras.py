@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from caneta import discovery, extras, ingest, journals, semantic
+from caneta import discovery, extras, ingest, semantic
 from caneta import project as store
 from caneta.app import create_app
 
@@ -28,9 +28,6 @@ def fake_embed(texts):
 def fake_semantic(monkeypatch):
     monkeypatch.setattr(semantic, "enabled", lambda: True)
     monkeypatch.setattr(semantic, "embed", fake_embed)
-    journals._journal_vectors.cache_clear()
-    yield
-    journals._journal_vectors.cache_clear()
 
 
 def test_about_page_shows_project_and_manifesto():
@@ -39,13 +36,6 @@ def test_about_page_shows_project_and_manifesto():
     html = c.get("/sobre").text
     assert "Sobre a CANETA" in html and "Aprendizado de Mundo Aberto" in html
     assert "Manifesto da CANETA" in html and "Dinheiro público, conhecimento público" in html
-
-
-def test_hybrid_ranking_finds_biology_journal_for_a_cross_language_query(fake_semantic):
-    ranked = journals.match("Hydroids colonizing harbour substrates", k=5)
-    assert ranked and all("semantic" in r for r in ranked)
-    assert ranked == sorted(ranked, key=lambda r: -r["score"])
-    assert "Revista de Biología Tropical" in [r["journal"] for r in ranked]
 
 
 def test_search_results_reranked_by_closeness_to_the_intro(fake_semantic):
@@ -95,21 +85,6 @@ def test_born_digital_pdf_never_needs_ocr(tmp_path, monkeypatch):
     monkeypatch.setattr(ingest, "_run_converter", fake_run)
     monkeypatch.setattr(extras, "ocr_available", lambda: True)
     assert ingest.convert_pdf(pdf)[1] == "pdf-layout" and calls == ["layout"]
-
-
-def test_journal_page_suggests_meaning_search_only_when_off(monkeypatch):
-    c = TestClient(create_app(token="tok"))
-    c.get("/auth", params={"t": "tok"})
-    slug = c.post("/projects/new", data={"title": "Hidroides", "lang": "pt_BR", "structure": "imrad"}
-                  ).headers["HX-Redirect"].split("/")[2]
-    assert "busca por significado acerta" in c.get(f"/p/{slug}/journal").text
-    monkeypatch.setattr(semantic, "enabled", lambda: True)
-    monkeypatch.setattr(semantic, "embed", fake_embed)
-    journals._journal_vectors.cache_clear()
-    try:
-        assert "busca por significado acerta" not in c.get(f"/p/{slug}/journal").text
-    finally:
-        journals._journal_vectors.cache_clear()
 
 
 def test_cli_enable_semantic_for_installers(monkeypatch):
