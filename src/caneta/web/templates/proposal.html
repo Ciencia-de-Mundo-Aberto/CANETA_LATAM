@@ -3,6 +3,11 @@
 <h1>{{ t('proposal_' ~ prop.kind) }}{% if prop.review %} {{ prop.review.group }}{% endif %} — {{ sec.title }}</h1>
 <p class="muted">{{ prop.provider }} {{ prop.model }} · {{ t('proposal_hint') }}</p>
 {% for w in prop.warnings %}<div class="notice warn">⚠ {{ w }}</div>{% endfor %}
+{% if prop.changed %}
+<div class="notice">{{ t('proposal_changed') }}
+{% if prop.left_out %}<p>{{ t('proposal_left_out') }}</p>
+<ul class="small">{% for s in prop.left_out %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}</div>
+{% endif %}
 {% if prop.notes %}<div class="notice">{{ prop.notes }}</div>{% endif %}
 {% if prop.edits %}
 <h3>{{ t('edits') }}</h3>
@@ -11,6 +16,7 @@
 <div class="cols two">
   <div><h3>{{ t('changes') }}</h3><div class="diff-view">{{ diff | safe }}</div></div>
   <form hx-post="/proposals/{{ pid }}/accept">
+    <input type="hidden" name="rev" value="{{ prop.rev or 0 }}">
     <h3>{{ t('final_text') }}</h3>
     <textarea name="text" rows="24">{{ prop.proposed }}</textarea>
     <div class="row">

@@ -112,6 +112,23 @@ window.caneta = (function () {
     if (!isDirty) return notify((data.requestFailed || "Erro {status}").replace("{status}", xhr.status));
     notify(`${data.saveFailed} (${plain ? xhr.responseText : xhr.status})`, true);
   });
+  // a task ended and its result is on another page: what was typed meanwhile is saved before going there
+  document.addEventListener("htmx:beforeOnLoad", (e) => {
+    const job = e.detail.elt, next = e.detail.xhr.getResponseHeader("HX-Redirect");
+    if (!isDirty || !next || !job.classList.contains("job")) return;
+    e.preventDefault();
+    const form = document.getElementById("editor-form");
+    const go = () => {
+      if (!isDirty) { window.location.href = next; return; }
+      const link = document.createElement("a");  // not saved (the reason is on the screen): the author decides
+      link.href = next;
+      link.textContent = job.dataset.open;
+      job.classList.remove("running");
+      job.replaceChildren(link);
+      syncBusy();
+    };
+    htmx.ajax("POST", form.getAttribute("hx-post"), { source: form, target: "#save-status" }).then(go, go);
+  });
   // no answer at all: the CANETA window was closed, or it stopped
   document.addEventListener("htmx:sendError", () => {
     notify(isDirty ? document.body.dataset.saveFailed : document.body.dataset.serverGone, isDirty);

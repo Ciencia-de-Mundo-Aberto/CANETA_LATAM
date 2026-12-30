@@ -28,6 +28,7 @@ from . import (
     jobs,
     journals,
     manuscript_import,
+    merge,
     norms,
     prepare,
     references,
@@ -460,24 +461,39 @@ def create_app(token: str | None = None) -> FastAPI:
         return _proposal_job(request, slug, sid, "Comparação com a literatura", writing.compare_results, keys,
                              text=text)
 
+    def _follow_author(proj, prop: dict, proposed: str) -> bool:
+        """The section changed since the proposal was made: put the proposal on top of the author's text, which
+        wins where both changed the same sentence. True when it had changed."""
+        current = proj.read_section(prop["section_id"])
+        if current == prop["original"]:
+            return False
+        merged, left_out = merge.merge(prop["original"], current, proposed)
+        prop.update(original=current, proposed=merged, changed=True, rev=prop.get("rev", 0) + 1,
+                    left_out=prop.get("left_out", []) + left_out)
+        return True
+
     @app.get("/proposals/{pid}", response_class=HTMLResponse)
     def proposal_view(request: Request, pid: str):
         prop = PROPOSALS.get(pid)
         if not prop:
             return RedirectResponse("/", status_code=303)
         proj = store.load(prop["slug"])
+        _follow_author(proj, prop, prop["proposed"])
         return render(request, "proposal.html", pid=pid, prop=prop, proj=proj, sec=proj.section(prop["section_id"]),
                       diff=writing.diff_html(prop["original"], prop["proposed"]))
 
     @app.post("/proposals/{pid}/accept")
-    def proposal_accept(pid: str, text: str = Form(None)):
-        prop = PROPOSALS.pop(pid, None)
+    def proposal_accept(pid: str, text: str = Form(None), rev: int = Form(None)):
+        prop = PROPOSALS.get(pid)
         if not prop:
             return to("/")
         proj = store.load(prop["slug"])
         sid = prop["section_id"]
         final = (text if text is not None else prop["proposed"]).replace("\r\n", "\n")
+        if _follow_author(proj, prop, final) or (rev is not None and rev != prop.get("rev", 0)):
+            return to(f"/proposals/{pid}")  # nothing was written: show the text with the author's changes first
         proj.write_section(sid, final, f"ia {prop['kind']} aceita")
+        PROPOSALS.pop(pid, None)
         ai_text.record(proj, sid, prop["kind"], prop["provider"], prop["model"], final, prop["original"])
         if prop.get("review"):  # a review finding fixed by the AI: the card shows it as edited
             rounds.decide(proj, sid, prop["review"]["number"], prop["review"]["group"], "ai_fix")
