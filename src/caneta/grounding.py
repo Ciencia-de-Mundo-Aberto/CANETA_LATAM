@@ -7,8 +7,10 @@ automatic fixes applied to AI-written text before the author sees it."""
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from .references import CITE_RE, cited_keys
+from .sections import fold
 
 GAP_MARK = "[LACUNA: evidência necessária]"
 UNVERIFIED_MARK = "[NÃO VERIFICADO]"
@@ -27,8 +29,9 @@ OWN_WORK = re.compile(
     r"\b(n?est[ea]|presente|nosso|nossa)\s+(trabalho|estudo|artigo|pesquisa|trabajo|estudio|art[ií]culo)\b|"
     r"\b(this|our|the present)\s+(study|work|paper|article)\b|\b(we|nós|nosotros)\b",
     re.IGNORECASE)
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%|\b\d+(?:[.,]\d+)?\b")
-CLAUSE = re.compile(r"[;,](?![^\[]*\])|\b(?:enquanto|whereas|while|mientras)\b")
+NUMBER = re.compile(r"\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?:\s*%|\b)")
+# a comma inside a number (45,3) does not end a clause
+CLAUSE = re.compile(r"(?:;|,(?!\d)|(?<!\d),)(?![^\[]*\])|\b(?:enquanto|whereas|while|mientras)\b")
 # not after "et al.", "Fig.", "cf."…, which are followed by "(" or a capital in the middle of a sentence
 SENTENCE = re.compile(r"(?<=[.!?])(?<!\bal\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\bex\.)(?<!\bp\.)(?<!\bpp\.)(?<!\b[Ff]ig\.)"
                       r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(])")
@@ -38,6 +41,92 @@ def finding(rule: str, excerpt: str, description: str, priority: str = "média",
             action: str = "", edit: dict | None = None) -> dict:
     return {"role": "fundamentacao", "rule": rule, "excerpt": excerpt, "rotulo": label, "prioridade": priority,
             "descricao": description, "acao_sugerida": action, "edit": edit, "confianca": "alta"}
+
+
+# ------------------------------------------------------------------ numbers
+def number_values(token: str) -> set[Decimal]:
+    """What a written number can mean: "45,30" and "45.3" are the same; "1.300" is 1300 in Portuguese and 1.3 in
+    English, so it is both."""
+    token = re.sub(r"[\s\u00a0\u202f%]", "", token)
+    marks = re.findall(r"[.,]", token)
+    if not marks:
+        forms = [token]
+    elif len(set(marks)) == 2:  # 1.300,5 or 1,300.5: the last mark is the decimal one
+        forms = [re.sub(r"[.,]", "", token[: (cut := max(token.rfind("."), token.rfind(",")))]) + "." + token[cut + 1:]]
+    elif len(marks) > 1:
+        forms = [re.sub(r"[.,]", "", token)]
+    else:
+        whole, _, decimals = token.replace(",", ".").partition(".")
+        forms = [f"{whole}.{decimals}"] + ([whole + decimals] if len(decimals) == 3 and whole != "0" else [])
+    return {Decimal(f) for f in forms}
+
+
+def numbers_in(text: str) -> set[Decimal]:
+    out: set[Decimal] = set()
+    for token in NUMBER.findall(text):
+        out |= number_values(token)
+        if re.search(r"\d\s+\d", token):  # "10 300" may also be two numbers
+            out |= {Decimal(p) for p in re.findall(r"\d+", token)}
+    return out
+
+
+# ------------------------------------------------------------------ citations written as plain text
+_NAME = r"(?:(?:d[aeo]s?|del|van|von|di) )?[A-ZÀ-Þ][\w'’-]+(?: (?:J[úu]nior|Filho|Neto|[A-ZÀ-Þ]\.)|, (?:[A-ZÀ-Þ]\.[ -]?)+)?"
+_NAMES = rf"{_NAME}(?:(?:;|,| e| y| and| &|, and|, &) {_NAME})*(?:,? et al\.?)?"
+_YEAR = r"(?:1[89]|20)\d{2}[a-z]?"
+_PAGES = r"(?:, (?:pp?\.|s\.) ?[\d–-]+)?"
+_LEAD = r"(?:(?:ver|veja|cf\.|see|vide|v[ée]ase|e\.g\.,?|p\. ex\.,?|por exemplo,|como em) )?"
+IN_PARENTHESES = re.compile(rf"\({_LEAD}{_NAMES},? {_YEAR}{_PAGES}(?:; {_NAMES},? {_YEAR}{_PAGES})*\)")
+IN_SENTENCE = re.compile(rf"\b{_NAMES} \({_YEAR}{_PAGES}\)")
+LATEX_CITE = re.compile(r"\\(?:[a-z]*cite[a-z]*)\*?(?:\[[^\]]*\]){0,2}\{([^{}]+)\}", re.I)
+
+
+def loose_citations(text: str) -> list[str]:
+    """Citations typed as text, such as "(Souza et al., 2021)", "Souza (2021)" or \\cite{souza}: they are tied to
+    no reference, so they reach neither the reference list nor any check."""
+    found = [m for pattern in (IN_PARENTHESES, IN_SENTENCE, LATEX_CITE) for m in pattern.finditer(text)]
+    return list(dict.fromkeys(m.group(0) for m in sorted(found, key=lambda m: m.start())))
+
+
+def _same_work(names: str, year: str, refs: list[dict]) -> str | None:
+    first = fold(re.split(r"[;,& ]", re.sub(r"^(?:d[aeo]s?|del|van|von|di) ", "", names.strip()))[0])
+    keys = [r["id"] for r in refs
+            if str(((r.get("issued") or {}).get("date-parts") or [[None]])[0][0]) == year[:4]
+            and first in fold(((r.get("author") or [{}])[0]).get("family") or "").split()]
+    return keys[0] if len(keys) == 1 else None
+
+
+def project_keys(citation: str, refs: list[dict]) -> list[str] | None:
+    """The project references a loose citation stands for, or None when any of them is not there."""
+    latex = LATEX_CITE.fullmatch(citation)
+    if latex:
+        keys = [k.strip() for k in latex.group(1).split(",")]
+        return keys if set(keys) <= {r["id"] for r in refs} else None
+    keys = [_same_work(m.group(1), m.group(2), refs)
+            for m in re.finditer(rf"({_NAMES}),? \(?({_YEAR})", citation)]
+    return keys if keys and all(keys) else None
+
+
+def tie_citations(text: str, original: str, refs: list[dict]) -> tuple[str, list[str], list[str]]:
+    """For text written by a model: loose citations that were not in the author's text become [@key] when they are
+    a project reference; otherwise they are removed or, in the middle of a sentence, marked as not verified.
+    Returns (text, removed, marked)."""
+    removed, marked = [], []
+    for cite in loose_citations(text):
+        if cite in original:
+            continue
+        keys = project_keys(cite, refs)
+        if keys and not IN_SENTENCE.fullmatch(cite):
+            text = text.replace(cite, "[" + "; ".join("@" + k for k in keys) + "]")
+        elif keys:
+            text = text.replace(cite, f"@{keys[0]}")  # reads "Souza (2021)" when formatted
+        elif IN_SENTENCE.fullmatch(cite):
+            text = text.replace(cite, f"{cite} {UNVERIFIED_MARK}")
+            marked.append(cite)
+        else:
+            text = re.sub(rf"[ \t]*{re.escape(cite)}", "", text)
+            removed.append(cite)
+    return text, removed, marked
 
 
 # ------------------------------------------------------------------ rule 1 + 9: citation keys
@@ -114,24 +203,33 @@ def unsupported_claims(text: str, material_text: str = "") -> list[str]:
 
     Numbers that also appear in the author's own material count as supported (their results)."""
     out = []
+    mine = numbers_in(material_text)
     for s in sentences(text):
-        if CITE_RE.search(s) or "[LACUNA" in s or OWN_WORK.search(s):
+        if CITE_RE.search(s) or "[LACUNA" in s or OWN_WORK.search(s) or loose_citations(s):
             continue
         has_claim = bool(CLAIM.search(s))
         nums = [n.strip() for n in NUMBER.findall(s) if len(n.strip()) > 1]
-        own = nums and material_text and all(n.replace(",", ".") in material_text.replace(",", ".") for n in nums)
+        own = nums and all(number_values(n) & mine for n in nums)
         if has_claim or (nums and not own and re.search(r"%|\b(vezes|times|mais|menos|more|less)\b", s)):
             out.append(s)
     return out
 
 
 def check_section(text: str, kind: str, known_keys: set[str], material_text: str = "",
-                  word_limit: int | None = None, intro_or_discussion: bool = False) -> list[dict]:
+                  word_limit: int | None = None, intro_or_discussion: bool = False,
+                  refs: list[dict] | None = None) -> list[dict]:
     """Findings for one section (no-LLM review and pre-approval check)."""
     out: list[dict] = []
     for key in sorted(set(cited_keys(text)) - known_keys):
         out.append(finding("1", f"@{key}", f"A citação @{key} não está nas referências do projeto.", "alta",
                            "Erro", "Adicione a referência pela busca (MCP) ou pelo material, ou remova a citação."))
+    for s in [s for s in sentences(text) if loose_citations(s)][:8]:
+        cites = loose_citations(s)
+        ties = [(c, project_keys(c, refs or [])) for c in cites]
+        hints = [f"{c}: use [{'; '.join('@' + k for k in keys)}]" for c, keys in ties if keys]
+        out.append(finding("11", s[:160], f"Citação escrita como texto: {'; '.join(cites)}. Assim ela não entra na lista "
+                           "de referências nem é conferida.", "média", "Erro",
+                           "; ".join(hints) or "Traga a referência pela busca ou por um .bib e cite com [@chave]."))
     if kind in ("intro", "discussion", "results") or intro_or_discussion:
         for s in unsupported_claims(text, material_text)[:8]:
             out.append(finding("3", s[:160], "Afirmação que pede evidência, sem citação nem apoio no material.",
@@ -164,10 +262,10 @@ def check_numbers_against_fulltext(text: str, fulltexts: dict[str, str]) -> list
             nums = [n for n in NUMBER.findall(plain) if len(n.strip()) > 1]
             if not keys or not nums:
                 continue
-            body = " ".join(fulltexts[k] for k in keys).replace(",", ".")
-            missing = [n for n in nums if n.strip().replace(",", ".") not in body]
+            body = set().union(*(numbers_in(fulltexts[k]) for k in keys))
+            missing = [n.strip() for n in nums if not number_values(n) & body]
             if missing:
                 out.append(finding("4", s[:160], f"Número(s) {', '.join(missing)} não encontrado(s) no texto completo "
-                                   f"de {', '.join('@' + k for k in keys)}.", "alta", "Imprecisão",
+                                   f"de {', '.join('@' + k for k in keys)}.", "média", "Imprecisão",
                                    f"Confira no artigo citado ou marque {UNVERIFIED_MARK}."))
     return out

@@ -186,9 +186,10 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     project.set_state(section_id, "in_review")
 
     # 1) grounding rules (always; this is the whole review in no-AI mode)
-    known = {r["id"] for r in project.references()}
+    refs = project.references()
+    known = {r["id"] for r in refs}
     material = material_text(project)
-    rule_findings = grounding.check_section(text, sec.kind, known, material)
+    rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs)
     kept_rules, _ = anchoring.screen(rule_findings, text, "fundamentacao", cap=20, strict_quote=False)
     write_json(folder / "outputs" / "fundamentacao.json", {"findings": kept_rules})
     findings = list(kept_rules)

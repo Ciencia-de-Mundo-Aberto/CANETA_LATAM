@@ -77,3 +77,56 @@ def test_numbers_against_fulltext():
     para = "Silva encontrou 45 espécies [@silva], enquanto nós encontramos 30. Outro registrou 99 espécies [@silva]."
     out = grounding.check_numbers_against_fulltext(para, {"silva": "Registramos 45 espécies de hidroides."})
     assert len(out) == 1 and "99" in out[0]["descricao"]
+
+
+def test_numbers_written_with_a_comma_are_checked():
+    fulltexts = {"silva": "A altura foi de 47.5 cm em 1300 mudas, com 1 250 000 grãos e 12,5 % de perda."}
+
+    def missing(sentence):
+        return [f["descricao"] for f in grounding.check_numbers_against_fulltext(sentence, fulltexts)]
+
+    assert not missing("A altura foi de 47,5 cm em 1.300 mudas [@silva].")
+    assert not missing("Foram 1.250.000 grãos, com 12,50% de perda [@silva].")
+    assert "45,3" in missing("A altura foi de 45,3 cm [@silva].")[0]
+    assert "300" in missing("Foram usadas 300 mudas [@silva].")[0]  # 300 is not 1300
+    assert "2,5" in missing("A perda foi de 2,5% [@silva].")[0]
+
+
+def test_own_numbers_are_whole_numbers_too():
+    sentence = "A taxa ficou em 30% no segundo ano."
+    assert grounding.unsupported_claims(sentence, "taxa;130") == [sentence]
+    assert grounding.unsupported_claims(sentence, "taxa;30,0") == []
+
+
+REFS = [{"id": "souza2021", "author": [{"family": "Souza"}, {"family": "Lima"}], "issued": {"date-parts": [[2021]]}},
+        {"id": "silva2020", "author": [{"family": "da Silva"}], "issued": {"date-parts": [[2020]]}}]
+
+
+def test_loose_citations_are_found():
+    text = (r"O custo é alto (Souza et al., 2021). Segundo Silva e Lima (2019), cai. Veja \citep[p. 3]{x,y}. "
+            "Outros discordam (SOUZA; LIMA, 2020, p. 12; ver Rocha, 2018). Em Maceió (AL), no ano de 2021 (terceiro ano), "
+            "foram 30 (n = 2020) e já citados [@souza2021].")
+    assert grounding.loose_citations(text) == [
+        "(Souza et al., 2021)", "Silva e Lima (2019)", r"\citep[p. 3]{x,y}"]
+    assert grounding.loose_citations("Outros discordam (SOUZA; LIMA, 2020, p. 12).") == ["(SOUZA; LIMA, 2020, p. 12)"]
+
+
+def test_section_check_points_out_loose_citations_and_the_key_to_use():
+    text = "O custo é alto (Souza et al., 2021). Estudos mostram queda (Rocha, 2018)."
+    found = [f for f in grounding.check_section(text, "intro", {"souza2021"}, refs=REFS) if f["rule"] == "11"]
+    assert len(found) == 2
+    assert "[@souza2021]" in found[0]["acao_sugerida"] and "[@chave]" in found[1]["acao_sugerida"]
+    # the sentence has a citation, only a loose one: it is not also reported as having none
+    assert not [f for f in grounding.check_section(text, "intro", set()) if f["rule"] == "3"]
+
+
+def test_loose_citations_brought_by_a_model_are_tied_removed_or_marked():
+    original = "O custo é alto (Rocha, 2018)."
+    text = (r"O custo é alto (Rocha, 2018). O ganho é certo (Souza et al., 2021). Há quem negue (Inventado et al., 2022). "
+            r"Já Silva (2020) concorda, e Fulano (2017) não. Fim \cite{souza2021} e \cite{nada}.")
+    out, removed, marked = grounding.tie_citations(text, original, REFS)
+    assert "(Rocha, 2018)" in out  # the author's own is left alone
+    assert "O ganho é certo [@souza2021]." in out and "Há quem negue." in out
+    assert "Já @silva2020 concorda, e Fulano (2017) [NÃO VERIFICADO] não." in out
+    assert "Fim [@souza2021] e." in out
+    assert removed == ["(Inventado et al., 2022)", r"\cite{nada}"] and marked == ["Fulano (2017)"]

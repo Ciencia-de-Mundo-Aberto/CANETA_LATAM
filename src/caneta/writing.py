@@ -73,11 +73,15 @@ def _run(project: Project, provider: Provider, purpose: str, section_id: str, pr
 
 def _ground(project: Project, original: str, proposed: str) -> tuple[str, list[str]]:
     """Strip invented citation keys and report citations that were dropped."""
-    known = {r["id"] for r in project.references()}
-    proposed, removed = grounding.strip_unknown_keys(proposed, known)
+    refs = project.references()
+    proposed, loose, marked = grounding.tie_citations(proposed, original, refs)
+    proposed, removed = grounding.strip_unknown_keys(proposed, {r["id"] for r in refs})
     warnings = []
-    if removed:
-        warnings.append("Citações inventadas removidas (não estão nas referências): " + ", ".join("@" + k for k in removed))
+    if removed or loose:
+        warnings.append("Citações inventadas removidas (não estão nas referências): "
+                        + ", ".join(["@" + k for k in removed] + loose))
+    if marked:
+        warnings.append(tr("citations_marked", cites="; ".join(marked)))
     lost = grounding.citations_preserved(original, proposed)
     if lost:
         warnings.append("A proposta removeu citações que existiam: " + ", ".join("@" + k for k in lost)

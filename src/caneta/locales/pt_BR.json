@@ -189,6 +189,7 @@
  "assisted_hint": "A IA daqui pergunta e aponta, sem escrever por você. Para ela propor texto, ligue o modo assistido em",
  "ai_sentences": "{n} frase(s) desta seção foram escritas pela IA.",
  "ai_sentences_hint": "Elas ficam destacadas no editor até você reescrevê-las.",
+ "citations_marked": "Citações sem referência no projeto, marcadas como não verificadas: {cites}",
  "reviewers_agree": "revisores concordam",
  "suggested_action": "Ação sugerida",
  "question": "Pergunta",
