@@ -56,12 +56,19 @@ COUNTRIES = {  # name in the DOAJ CSV (and in the curated index) → ISO code
     "Morocco": "MA", "Algeria": "DZ", "Egypt": "EG", "South Africa": "ZA", "Indonesia": "ID", "India": "IN",
     "Japan": "JP", "Israel": "IL", "Ireland": "IE", "Andorra": "AD", "Luxembourg": "LU", "Türkiye": "TR",
     "Turkey": "TR", "Moldova, Republic of": "MD", "Bosnia and Herzegovina": "BA", "North Macedonia": "MK",
+    "Kenya": "KE", "Malta": "MT", "Taiwan, Province of China": "TW", "Tunisia": "TN",
 }
 LATIN_AMERICA = set("AR BO BR CL CO CR CU DO EC SV GT HT HN JM MX NI PA PY PE PR TT UY VE BB GY SR BZ BS".split())
 IBERIA = {"ES", "PT"}
 LANGUAGES = {"Portuguese": "pt", "Spanish": "es", "Spanish; Castilian": "es", "English": "en", "French": "fr",
              "Italian": "it", "German": "de", "Galician": "gl", "Catalan": "ca", "Catalan; Valencian": "ca",
-             "Basque": "eu", "Guarani": "gn", "Quechua": "qu"}
+             "Basque": "eu", "Guarani": "gn", "Quechua": "qu", "Polish": "pl", "Russian": "ru", "Romanian": "ro",
+             "Arabic": "ar", "Slovenian": "sl", "Dutch": "nl", "Ukrainian": "uk", "Croatian": "hr", "Chinese": "zh",
+             "Serbian": "sr", "Czech": "cs", "Modern Greek (1453-)": "el", "Latin": "la", "Aragonese": "an",
+             "Slovak": "sk", "Lithuanian": "lt", "Korean": "ko", "Japanese": "ja", "Hungarian": "hu",
+             "Occitan (post 1500)": "oc", "Norwegian": "no", "Indonesian": "id", "Zulu": "zu", "Bulgarian": "bg",
+             "Belarusian": "be", "Gujarati": "gu", "Haitian": "ht", "Yoruba": "yo", "Swahili (macrolanguage)": "sw",
+             "Turkish": "tr", "Persian": "fa", "Hebrew": "he", "Swedish": "sv", "Danish": "da", "Finnish": "fi"}
 NEEDED = ["Journal title", "Journal URL", "URL in DOAJ", "Journal ISSN (print version)",
           "Journal EISSN (online version)", "Keywords", "Languages in which the journal accepts manuscripts",
           "Publisher", "Country of publisher", "Review process", "URL for journal's instructions for authors",
@@ -117,8 +124,9 @@ def read_csv(text: str) -> list[dict]:
     return rows
 
 
-def from_doaj(row: dict, checked: str) -> dict | None:
-    """One journal, or None when it is out of scope, has ended or has no valid ISSN."""
+def from_doaj(row: dict, checked: str, always: frozenset | set = frozenset()) -> dict | None:
+    """One journal, or None when it is out of scope, has ended or has no valid ISSN. A journal whose ISSN is in
+    `always` (the curated ones) is in scope wherever it is and whatever its languages."""
     name = row["Country of publisher"].strip()
     country = COUNTRIES.get(name, name)  # a country missing from the table keeps its English name
     langs = [LANGUAGES.get(x.strip(), x.strip())
@@ -126,7 +134,7 @@ def from_doaj(row: dict, checked: str) -> dict | None:
     ids = issns(row["Journal EISSN (online version)"], row["Journal ISSN (print version)"])
     if not ids or (row.get("Continued By") or "").strip():
         return None
-    if region(country) == "other" and not {"pt", "es"} & set(langs):
+    if region(country) == "other" and not {"pt", "es"} & set(langs) and not always & set(ids):
         return None
     apc, other = yes_no(row["APC"]), yes_no(row["Has other fees"])
     status = suggest.DOAJ if apc is False and other is False else \
@@ -237,15 +245,15 @@ def build_profiles(journals: list[dict], articles: dict[str, list[dict]], keep: 
 def build(csv_text: str | None, checked: str, articles: dict[str, list[dict]] | None = None,
           sample: bool = False, **kw) -> dict:
     journals, charging = [], []
+    curated = curated_rows()
+    known = {i for c in curated for i in issns(c["issn"])}
     seen: set[str] = set()
     for row in read_csv(csv_text) if csv_text else []:
-        j = from_doaj(row, checked)
-        if not j or seen & set(j["issn"]) or j["status"] == suggest.UNCONFIRMED:
+        j = from_doaj(row, checked, known)
+        if not j or seen & set(j["issn"]) or (j["status"] == suggest.UNCONFIRMED and not known & set(j["issn"])):
             continue  # DOAJ does not say whether it charges: not enough to call it free
         seen |= set(j["issn"])
         (charging if j["status"] == suggest.CHARGES else journals).append(j)
-    curated = curated_rows()
-    known = {i for c in curated for i in issns(c["issn"])}
     # a curated journal that started to charge stays in the file, so that the app can say so; it is never suggested
     journals += [j for j in charging if known & set(j["issn"])]
     journals = merge_curated(journals, curated)

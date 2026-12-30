@@ -65,7 +65,7 @@ function card(j) {
   const facts = el("dl", [
     fact(t.languages, j.languages.map((l) => name(languageNames, l)).join(", ")),
     fact(t.weeks, j.weeks && fill(t.weeks_value, { n: j.weeks })),
-    fact(t.review, t.reviews[j.review]),
+    fact(t.review, j.review.split(", ").map((r) => t.reviews[r]).filter(Boolean).join("; ")),
     fact(t.topics, j.keywords.join(", ")),
     fact(t.qualis, j.qualis && j.qualis_years && fill(t.qualis_value, { stratum: j.qualis, years: j.qualis_years })),
   ]);
