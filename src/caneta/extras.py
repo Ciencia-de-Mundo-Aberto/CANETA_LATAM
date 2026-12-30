@@ -4,7 +4,7 @@
 - Meaning-based search: multilingual embeddings (fastembed + a ~0.5 GB model), see semantic.py.
 
 Packages are installed with uv into the running interpreter's environment (the uv tool venv
-created by the installer). Re-running the installer replaces that environment; turn the
+created by the installer), in the versions of data/tested-versions.txt. Re-running the installer replaces that environment; turn the
 features on again afterwards (or install with the 'Incluir OCR' option)."""
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ OCR_PACKAGES = ["rapidocr-onnxruntime>=1.4.4"]
 OCR_SIZE = "≈80 MB"
 SEMANTIC_PACKAGES = ["fastembed>=0.9"]
 SEMANTIC_SIZE = "≈550 MB"
+TESTED_VERSIONS = Path(__file__).parent / "data" / "tested-versions.txt"  # from uv.lock; the installers use it too
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
@@ -50,10 +51,11 @@ def uv_binary() -> str | None:
 def install(packages: list[str], log=print) -> None:
     """uv pip install into this interpreter's environment, streaming the output to `log`."""
     uv = uv_binary()
+    versions = ["--constraint", str(TESTED_VERSIONS)]
     if uv:
-        cmd = [uv, "pip", "install", "--python", sys.executable, *packages]
+        cmd = [uv, "pip", "install", "--python", sys.executable, *versions, *packages]
     else:  # e.g. a plain venv with pip
-        cmd = [sys.executable, "-m", "pip", "install", *packages]
+        cmd = [sys.executable, "-m", "pip", "install", *versions, *packages]
     log("> " + " ".join(cmd))
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", creationflags=NO_WINDOW)

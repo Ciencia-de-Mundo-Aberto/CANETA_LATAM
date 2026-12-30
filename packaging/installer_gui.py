@@ -4,6 +4,7 @@
   1. instala o uv se ele ainda não existir: baixa o .zip oficial de uma versão fixa nas releases do GitHub e
      confere o SHA256 gravado em uv_pin.json na hora do build (sem PowerShell e sem rodar scripts baixados);
   2. instala a CANETA do repositório no GitHub (nunca pelo nome: no PyPI existe outro pacote 'caneta'),
+     com as bibliotecas nas versões testadas (tested-versions.txt, gerado do uv.lock e embutido no .exe),
      com OCR opcional (caixa desmarcada por padrão; PDFs recentes não precisam dele) e busca por
      significado opcional (marcada quando já estava ativa, para atualizações não a perderem);
   3. cria atalhos no Menu Iniciar e na Área de Trabalho;
@@ -31,6 +32,7 @@ BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 REPO = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 REF = "v0.1.11"  # kept equal to the project version by scripts/build_release.py
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+VERSIONS = BUNDLE / "tested-versions.txt"  # library versions of this release, put here by build_release.py
 BRAND, ACCENT = "#123c3a", "#f2c14e"
 
 
@@ -182,6 +184,8 @@ class Installer:
             extra = ["--with", "rapidocr-onnxruntime>=1.4.4"] if self.ocr.get() else []
             if self.semantic.get():
                 extra += ["--with", "fastembed>=0.9"]
+            if VERSIONS.is_file():
+                extra += ["--constraints", str(VERSIONS)]
             code = self.run([uv, "tool", "install", "--python", "3.12", "--force", *extra,
                              f"caneta @ git+{REPO}@{REF}"])
             if code != 0:

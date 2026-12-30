@@ -6,6 +6,7 @@
 
 $ErrorActionPreference = "Stop"
 $repo = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
+$raw = "https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 $ref = if ($env:CANETA_REF) { $env:CANETA_REF } else { "v0.1.11" }
 
 Write-Host ""
@@ -29,12 +30,25 @@ $extra = if ($env:CANETA_OCR -eq "1") { @("--with", "rapidocr-onnxruntime>=1.4.4
 $cfg = Join-Path $(if ($env:CANETA_HOME) { $env:CANETA_HOME } else { Join-Path $HOME ".caneta" }) "config.json"
 $semantic = ($env:CANETA_SEMANTIC -eq "1") -or ((Test-Path $cfg) -and ((Get-Content $cfg -Raw) -match '"semantic":\s*true'))
 if ($semantic) { $extra += @("--with", "fastembed>=0.9") }
-if ($env:CANETA_SOURCE) {
-    uv tool install --python 3.12 --force @extra $env:CANETA_SOURCE
-} else {
-    uv tool install --python 3.12 --force @extra "caneta @ git+$repo@$ref"
+# As bibliotecas vao nas mesmas versoes em que a CANETA foi testada (lista gerada do uv.lock).
+$list = "src/caneta/data/tested-versions.txt"
+$versions = Join-Path ([IO.Path]::GetTempPath()) "caneta-versions-$PID.txt"
+try {
+    if ($env:CANETA_SOURCE) {
+        $app = $env:CANETA_SOURCE
+        Copy-Item (Join-Path $env:CANETA_SOURCE $list) $versions
+    } else {
+        $app = "caneta @ git+$repo@$ref"
+        Invoke-WebRequest -UseBasicParsing "$raw/$ref/$list" -OutFile $versions
+    }
+    $extra += @("--constraints", $versions)
+} catch {
+    Write-Host "      (lista de versoes testadas nao encontrada; instalando as versoes mais novas)"
 }
-if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar a CANETA." }
+uv tool install --python 3.12 --force @extra $app
+$installed = $LASTEXITCODE
+Remove-Item $versions -ErrorAction SilentlyContinue
+if ($installed -ne 0) { throw "Falha ao instalar a CANETA." }
 uv tool update-shell | Out-Null
 $exe = Join-Path (uv tool dir --bin) "caneta.exe"
 if ($semantic) {

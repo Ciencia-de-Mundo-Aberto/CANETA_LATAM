@@ -8,6 +8,7 @@
 set -eu
 
 REPO="https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
+RAW="https://raw.githubusercontent.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 REF="${CANETA_REF:-v0.1.11}"
 
 printf '\n  CANETA - Central de Assistência e Navegação para Escrita de Textos Avançados\n\n'
@@ -32,11 +33,23 @@ SEMANTIC="${CANETA_SEMANTIC:-}"
 CFG="${CANETA_HOME:-$HOME/.caneta}/config.json"
 if [ -f "$CFG" ] && grep -Eq '"semantic": *true' "$CFG"; then SEMANTIC=1; fi
 if [ "$SEMANTIC" = "1" ]; then EXTRA="$EXTRA --with fastembed>=0.9"; fi
+# As bibliotecas vão nas mesmas versões em que a CANETA foi testada (lista gerada do uv.lock).
+LIST="src/caneta/data/tested-versions.txt"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+VERSIONS="$WORK/versions.txt"
 if [ -n "${CANETA_SOURCE:-}" ]; then
-  uv tool install --python 3.12 --force $EXTRA "$CANETA_SOURCE"
+  APP="$CANETA_SOURCE"
+  cp "$CANETA_SOURCE/$LIST" "$VERSIONS" 2>/dev/null || VERSIONS=""
 else
-  uv tool install --python 3.12 --force $EXTRA "caneta @ git+$REPO@$REF"
+  APP="caneta @ git+$REPO@$REF"
+  curl -fLsS "$RAW/$REF/$LIST" -o "$VERSIONS" 2>/dev/null || VERSIONS=""
 fi
+if [ -z "$VERSIONS" ]; then
+  echo "      (lista de versões testadas não encontrada; instalando as versões mais novas)"
+fi
+uv tool install --python 3.12 --force ${VERSIONS:+--constraints "$VERSIONS"} $EXTRA "$APP"
+rm -rf "$WORK"
 uv tool update-shell >/dev/null 2>&1 || true
 
 BIN="$(uv tool dir --bin)/caneta"

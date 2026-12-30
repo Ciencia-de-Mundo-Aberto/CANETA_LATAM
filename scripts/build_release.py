@@ -178,6 +178,7 @@ def main() -> None:
         sh("uv", "run", "--with", "pyinstaller", "pyinstaller", "--noconfirm", "--onefile", "--windowed", "--noupx",
            "--name", "CANETA-Instalador-Windows", "--icon", str(ico), "--version-file", str(version_file),
            "--add-data", f"{ico}{sep}.", "--add-data", f"{pin}{sep}.",
+           "--add-data", f"{ROOT / 'src/caneta/data/tested-versions.txt'}{sep}.",
            "--distpath", str(out), "--workpath", str(build / "pyi"), "--specpath", str(build / "pyi"),
            str(PACKAGING / "installer_gui.py"))
     else:

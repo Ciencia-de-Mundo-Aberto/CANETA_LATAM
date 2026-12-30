@@ -131,6 +131,12 @@ Para gerar os instaladores (o `.exe` só pode ser gerado no Windows), use o coma
 uv run python scripts/build_release.py
 ```
 
+Os instaladores usam as versões das bibliotecas com que os testes rodam. Depois de mudar o `uv.lock`, atualize a lista delas (um teste avisa se você esquecer):
+
+```bash
+uv run python scripts/tested_versions.py
+```
+
 Veja [CONTRIBUTING.md](CONTRIBUTING.md). Para citar a CANETA, use o [CITATION.cff](CITATION.cff).
 
 ### Licenças
