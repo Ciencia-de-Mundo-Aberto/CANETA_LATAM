@@ -55,6 +55,10 @@
       </form>
     {% endif %}
 
+    {% if ai_sentences %}
+    <p class="notice small"><mark class="ai-text">✍️ {{ t('ai_sentences', n=ai_sentences|length) }}</mark> {{ t('ai_sentences_hint') }}</p>
+    <script type="application/json" id="ai-sentences">{{ ai_sentences | tojson }}</script>
+    {% endif %}
     <div id="job">{% if running %}{% with job = running %}{% include "partials/job.html" %}{% endwith %}{% endif %}</div>
     <p id="busy-note" class="notice warn small" hidden>{{ t('section_busy') }}</p>
 

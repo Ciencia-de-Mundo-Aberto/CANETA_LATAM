@@ -14,7 +14,7 @@ import difflib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .. import config, grounding, prompts, references, style
+from .. import ai_text, config, grounding, prompts, references, style
 from ..llm.base import NullProvider, Provider
 from ..project import Project, ProjectError, now, read_json, write_json
 from ..sections import fold
@@ -300,7 +300,10 @@ def decide(project: Project, section_id: str, number: int, group_id: str, action
         if edit:
             if text.count(edit["find"]) != 1:
                 raise ReviewError(STALE_MSG)
-            project.write_section(section_id, text.replace(edit["find"], edit["replace"], 1), f"revisao {group_id}")
+            fixed = text.replace(edit["find"], edit["replace"], 1)
+            project.write_section(section_id, fixed, f"revisao {group_id}")
+            if group.get("edit_by") != "gramatica":
+                ai_text.record(project, section_id, "review_edit", data["provider"], data["model"], fixed, text)
         group["state"] = ACCEPTED
     elif action == "edit":
         if replace is None:

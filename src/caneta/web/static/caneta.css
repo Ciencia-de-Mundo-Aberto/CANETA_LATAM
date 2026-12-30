@@ -116,6 +116,7 @@ article.group blockquote, article.group code { overflow-wrap: anywhere; }
 .evidence { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; } .evidence p { margin: 4px 0; }
 .badge.rel-apoia { background: rgba(46,125,79,.18); color: var(--ok); } .badge.rel-contraria { background: rgba(179,38,30,.15); color: var(--err); }
 del { background: rgba(179,38,30,.15); text-decoration: line-through; } ins { background: rgba(46,125,79,.18); text-decoration: none; }
+.ai-text { background: rgba(120,90,200,.16); color: inherit; border-bottom: 2px dotted rgba(120,90,200,.7); }
 .diff-view { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; max-height: 70vh; overflow: auto; }
 .job { background: var(--surface); border: 1px dashed var(--brand-2); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
 .joblog { font-size: .8rem; max-height: 180px; overflow: auto; background: rgba(127,127,127,.08); padding: 6px; border-radius: 6px; white-space: pre-wrap; }

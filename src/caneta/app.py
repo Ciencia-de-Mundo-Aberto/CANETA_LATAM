@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import (
     __version__,
+    ai_text,
     authors,
     checkpoint,
     config,
@@ -237,6 +238,7 @@ def create_app(token: str | None = None) -> FastAPI:
             rounds.mark_stale(text, latest["groups"])
         refs = proj.references()
         return render(request, "workspace.html", proj=proj, sec=sec, text=text, latest=latest,
+                      ai_sentences=ai_text.still_there(proj, sid, text),
                       running=jobs.running(section_key(slug, sid)),
                       history=proj.history(sid)[:30], refs=refs, cited=set(references.cited_keys(proj.read_section(sid))),
                       roles=ROLES, enrich=sec.kind in ENRICH_KINDS, compare=sec.kind in COMPARE_KINDS,
@@ -459,7 +461,9 @@ def create_app(token: str | None = None) -> FastAPI:
             return to("/")
         proj = store.load(prop["slug"])
         sid = prop["section_id"]
-        proj.write_section(sid, text if text is not None else prop["proposed"], f"ia {prop['kind']} aceita")
+        final = (text if text is not None else prop["proposed"]).replace("\r\n", "\n")
+        proj.write_section(sid, final, f"ia {prop['kind']} aceita")
+        ai_text.record(proj, sid, prop["kind"], prop["provider"], prop["model"], final, prop["original"])
         if prop.get("review"):  # a review finding fixed by the AI: the card shows it as edited
             rounds.decide(proj, sid, prop["review"]["number"], prop["review"]["group"], "ai_fix")
         new_state = {"polish": "polished", "enrich": "enriched", "compare": "enriched"}.get(prop["kind"])

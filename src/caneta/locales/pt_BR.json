@@ -187,6 +187,8 @@
  "assisted_only": "Isto faz a IA escrever no seu texto e só funciona no modo assistido, que está desligado. Você pode ligá-lo em Configurações.",
  "assisted_tools": "Modo assistido: estas ferramentas propõem texto escrito pela IA.",
  "assisted_hint": "A IA daqui pergunta e aponta, sem escrever por você. Para ela propor texto, ligue o modo assistido em",
+ "ai_sentences": "{n} frase(s) desta seção foram escritas pela IA.",
+ "ai_sentences_hint": "Elas ficam destacadas no editor até você reescrevê-las.",
  "reviewers_agree": "revisores concordam",
  "suggested_action": "Ação sugerida",
  "question": "Pergunta",

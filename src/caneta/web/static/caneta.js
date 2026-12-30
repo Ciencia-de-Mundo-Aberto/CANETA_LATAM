@@ -39,6 +39,7 @@ window.caneta = (function () {
       ],
       forceSync: true,
     });
+    markAiText();
     mde.codemirror.on("change", () => { area.value = mde.value(); dirty(true); });
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -55,6 +56,23 @@ window.caneta = (function () {
       if (e.detail.successful && e.detail.elt && e.detail.elt.querySelector && e.detail.elt.querySelector("#editor")) dirty(false);
       if (e.detail.successful && e.detail.requestConfig && e.detail.requestConfig.parameters && "text" in e.detail.requestConfig.parameters) dirty(false);
     });
+  }
+
+  // sentences accepted from the AI stay highlighted; typing inside one removes its mark
+  function markAiText() {
+    const data = document.getElementById("ai-sentences");
+    if (!data) return;
+    const doc = mde.codemirror.getDoc(), text = doc.getValue();
+    for (const s of JSON.parse(data.textContent)) {
+      const at = text.indexOf(s);
+      if (at < 0) continue;
+      const mark = doc.markText(doc.posFromIndex(at), doc.posFromIndex(at + s.length), { className: "ai-text" });
+      const check = () => {
+        const range = mark.find();
+        if (range && doc.getRange(range.from, range.to) !== s) mark.clear();
+      };
+      mde.codemirror.on("change", check);
+    }
   }
 
   // one task per section: while one runs (#job .running), the action buttons stay disabled

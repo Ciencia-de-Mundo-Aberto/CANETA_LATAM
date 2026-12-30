@@ -5,7 +5,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from caneta import config
+from caneta import ai_text, config
 from caneta import project as store
 from caneta.app import create_app
 from caneta.llm import registry
@@ -121,3 +121,31 @@ def test_reading_sentence_by_sentence_is_one_more_reviewer(client, intro, fake, 
     found = rounds.run_round(proj, sid, provider, include_reader=True)["groups"]
     assert len(found) == 20 and {f["role"] for f in found} == {"leitor"}  # it reads more, so it may point out more
     assert "Não transforme os tópicos em texto" in provider.prompts[-1] + provider.prompts[-2] + provider.prompts[-3]
+
+
+def test_text_accepted_from_the_ai_stays_marked_until_rewritten(client, intro, fake, assisted, monkeypatch):
+    from test_app import wait_job
+
+    proj, sid = intro
+    with_ai(monkeypatch, fake(default={"texto": "A irrigação ajuda muito as mudas [@silva2023hidroides]. "
+                                                "O manejo ainda é caro."}))
+    base = f"/p/{proj.slug}/s/{sid}"
+    nxt = wait_job(client, client.post(f"{base}/polish", data={"extra": ""}).text)
+    client.post(f"{nxt}/accept", data={"text": "A irrigação ajuda muito as mudas [@silva2023hidroides]. O manejo ainda é caro."})
+    written = "A irrigação ajuda muito as mudas [@silva2023hidroides]."
+    assert ai_text.still_there(proj, sid, proj.read_section(sid)) == [written]  # the other one was the author's
+    page = client.get(base).text
+    assert 'id="ai-sentences"' in page and "1 frase(s) desta seção foram escritas pela IA" in page
+    event = next(e for e in proj.events() if e["event"] == "ai_text_accepted")
+    assert event["sentences"] == 1 and event["purpose"] == "polish" and "irrigação" not in str(event)
+    client.post(f"{base}/save", data={"text": "Escrevi de novo. O manejo ainda é caro."})
+    assert 'id="ai-sentences"' not in client.get(base).text
+
+
+def test_correction_accepted_from_a_reviewer_is_marked_too(intro, fake, assisted, monkeypatch):
+    proj, sid = intro
+    provider = with_ai(monkeypatch, fake(default={"parecer": "revisar", "findings": [FINDING]}))
+    data = rounds.run_round(proj, sid, provider)
+    rounds.decide(proj, sid, 1, data["groups"][0]["id"], "accept")
+    assert ai_text.still_there(proj, sid, proj.read_section(sid)) == [
+        "A irrigação reduz em 31% a mortalidade das mudas [@silva2023hidroides]."]

@@ -187,6 +187,8 @@
  "assisted_only": "This makes the AI write in your text, and it only works in assisted mode, which is off. You can turn it on in Settings.",
  "assisted_tools": "Assisted mode: these tools propose text written by the AI.",
  "assisted_hint": "The AI here asks and points out, without writing for you. To let it propose text, turn on assisted mode in",
+ "ai_sentences": "{n} sentence(s) of this section were written by the AI.",
+ "ai_sentences_hint": "They stay highlighted in the editor until you rewrite them.",
  "reviewers_agree": "reviewers agree",
  "suggested_action": "Suggested action",
  "question": "Question",
