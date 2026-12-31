@@ -69,7 +69,7 @@ uv tool uninstall caneta
 - **Folha para imprimir.** Os pontos em aberto, o que falta para enviar, o que não foi conferido, se houve IA na CANETA e o que saiu do computador, para mostrar a quem orienta ou assina o artigo com você. Não é um selo de pronto.
 - **Word sem estilos de título.** Se os títulos das seções estão só em negrito ou em maiúsculas, a importação os reconhece pelo nome e avisa para você conferir.
 - **Dois começos.**
-  - **Importar um artigo pronto:** `.docx`, `.odt`, `.md`, `.tex` ou o **`.zip` de um projeto LaTeX**, com vários arquivos `\input`/`\include` e `.bib`. O texto é dividido em seções. Título, autores e resumo são lidos do próprio documento, e as referências do `.bib` são importadas.
+  - **Importar um artigo pronto:** `.docx`, `.odt`, `.md`, `.tex` ou o **`.zip` de um projeto LaTeX**, com vários arquivos `\input`/`\include` e `.bib`. O texto é dividido em seções. Use o arquivo original: um Word convertido de PDF também abre, sem os cabeçalhos repetidos das páginas, mas a conversão costuma perder links e estragar tabelas, e a CANETA avisa. Título, autores e resumo são lidos do próprio documento, e as referências do `.bib` são importadas.
   - **Começar do zero:** você escreve uma tela por vez, com a ajuda do seu material (resultados, artigos e notas em `.zip`; PDFs são convertidos automaticamente).
 - **Revisão seção por seção.**
   - Revisores independentes (editor, metodólogo, referências e, se você quiser, um adversário) apontam problemas **citando o trecho exato** e fazem uma pergunta sobre cada um. Apontamentos sem trecho literal são descartados.

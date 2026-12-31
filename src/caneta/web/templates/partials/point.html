@@ -5,7 +5,7 @@
     <a class="where" href="/p/{{ proj.slug }}/s/{{ p.section }}#trecho={{ p.excerpt[:160] | urlencode }}">{{ p.section_title }} · {{ t('overview_see') }} →</a>
   </div>
   <div class="line">
-    <p class="quote">“{{ p.shown }}”</p>
+    <p class="quote">“{{ p.shown }}”{% if p.also %}<br><span class="also">{{ t('overview_also') }} {% for a in p.also %}<a href="/p/{{ proj.slug }}/s/{{ a.section }}#trecho={{ a.excerpt[:160] | urlencode }}">{{ a.section_title }}</a>{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</p>
     <button class="ghost small" hx-post="/p/{{ proj.slug }}/overview/aside" hx-vals='{{ {"mark": p.mark} | tojson }}'>{{ t('overview_not_mine') }}</button>
   </div>
 </li>

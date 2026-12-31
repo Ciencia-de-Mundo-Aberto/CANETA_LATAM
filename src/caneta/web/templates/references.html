@@ -60,5 +60,6 @@
   {% endif %}
 </div>
 </form>
+{% elif typed[0] %}<p>{{ t('refs_typed', n=typed[0], where=typed[1]) }}</p><p class="muted">{{ t('refs_typed_more') }}</p>
 {% else %}<p class="muted">{{ t('no_refs') }}</p>{% endif %}
 {% endblock %}

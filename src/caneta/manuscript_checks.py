@@ -142,6 +142,12 @@ def read_list(text: str) -> list[Entry]:
     return entries
 
 
+def typed_list(project) -> tuple[int, str]:
+    """(how many references the list typed in the text has, the title of its section), or (0, "")."""
+    found = Manuscript([Part(s.id, s.title, s.kind, project.read_section(s.id)) for s in project.sections])
+    return (len(found.entries), found.lists[0].title) if found.entries and found.lists else (0, "")
+
+
 def _same_name(cited: str, lead: str) -> bool:
     if not cited or not lead:
         return False

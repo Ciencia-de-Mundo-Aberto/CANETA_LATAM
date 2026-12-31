@@ -287,6 +287,9 @@
  "fetch_fulltext": "Descargar texto completo de los seleccionados",
  "fetch_fulltext_desc": "≈5–20 s por artículo; se usa para comparar resultados.",
  "no_refs": "Aún no hay referencias. Busca literatura abierta o sube un .bib.",
+ "refs_typed": "La lista de referencias está escrita en el texto, en “{where}”: {n}. Sale en el archivo tal como está.",
+ "refs_typed_more": "La revisión compara las citas con ella. Si subes un .bib, sus referencias aparecen aquí.",
+ "refs_typed_export": "Cambiar el estilo no cambia esa lista, y los archivos BibTeX y CSL-JSON salen vacíos.",
  "results_title": "Resultados de la búsqueda",
  "results_intro": "Marca los artículos que quieras usar. Los datos bibliográficos vienen de bases abiertas (SciELO/DOAJ/Crossref).",
  "no_results": "No se encontró nada con esos términos.",
@@ -682,5 +685,9 @@
  "log_full": "Ver el registro completo",
  "import_check": "Revisa la importación",
  "import_lost_headings": "Los títulos del archivo no usan el estilo “Título” de Word. Reconocí {n} secciones por su nombre: revisa si están bien en Secciones.",
- "import_lost_no_headings": "No reconocí los títulos de las secciones, y el artículo entró entero en una sola. Parte de la verificación depende de ellas: en Word, usa el estilo “Título 1” en los títulos e importa de nuevo."
+ "import_lost_no_headings": "No reconocí los títulos de las secciones, y el artículo entró entero en una sola. Parte de la verificación depende de ellas: en Word, usa el estilo “Título 1” en los títulos e importa de nuevo.",
+ "overview_also": "También en:",
+ "import_lost_pdf": "Este archivo parece convertido de un PDF. Quité los encabezados repetidos y uní párrafos cortados, pero la conversión puede haber perdido enlaces, tablas y títulos. Si tienes el Word original, es mejor importarlo.",
+ "prep_abstract_lang": "Resumen en otro idioma",
+ "prep_abstract_lang_other": "Bajo “{head}”, el texto está en {lang}. No encontré el texto en {titled}."
 }

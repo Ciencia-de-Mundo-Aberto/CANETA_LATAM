@@ -18,16 +18,16 @@
   {% if urgent %}
   <h3>{{ t('sheet_first') }}</h3>
   <ul class="tick">{% for p in urgent %}
-    <li><strong>{{ p.says | join(' ') }}</strong> <span class="muted">{{ p.section_title }}</span><br><q>{{ p.shown }}</q></li>{% endfor %}
+    <li><strong>{{ p.says | join(' ') }}</strong> <span class="muted">{{ p.section_title }}{% for a in p.also %}; {{ a.section_title }}{% endfor %}</span><br><q>{{ p.shown }}</q></li>{% endfor %}
   </ul>{% endif %}
   {% for name, mine in subjects %}
   <h3>{{ t('subject_' ~ name) }}</h3>
   <ul class="tick">{% for p in mine %}
-    <li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}</span>{% if p.brief %} <q>{{ p.brief }}</q>{% endif %}</li>{% endfor %}
+    <li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}{% for a in p.also %}; {{ a.section_title }}{% endfor %}</span>{% if p.brief %} <q>{{ p.brief }}</q>{% endif %}</li>{% endfor %}
   </ul>{% endfor %}
   {% if aside %}
   <h3>{{ t('sheet_aside') }}</h3>
-  <ul>{% for p in aside %}<li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}</span></li>{% endfor %}</ul>{% endif %}
+  <ul>{% for p in aside %}<li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}{% for a in p.also %}; {{ a.section_title }}{% endfor %}</span></li>{% endfor %}</ul>{% endif %}
 
   <h2>{{ t('overview_missing') }}</h2>
   {% if todo %}<ul class="tick">{% for i in todo %}<li><strong>{{ i.title }}.</strong> {{ i.detail }}</li>{% endfor %}</ul>{% endif %}

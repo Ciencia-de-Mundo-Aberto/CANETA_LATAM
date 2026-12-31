@@ -287,6 +287,9 @@
  "fetch_fulltext": "Baixar texto completo dos selecionados",
  "fetch_fulltext_desc": "≈5–20 s por artigo; usado para comparar resultados.",
  "no_refs": "Ainda não há referências. Busque literatura aberta ou envie um .bib.",
+ "refs_typed": "A lista de referências está digitada no texto, em “{where}”: {n}. Ela sai no arquivo como está.",
+ "refs_typed_more": "A revisão compara as citações com ela. Se você enviar um .bib, as referências dele aparecem aqui.",
+ "refs_typed_export": "Mudar o estilo não muda essa lista, e os arquivos BibTeX e CSL-JSON saem vazios.",
  "results_title": "Resultados da busca",
  "results_intro": "Marque os artigos que quer usar. Os dados bibliográficos vêm das bases abertas (SciELO/DOAJ/Crossref).",
  "no_results": "Nada encontrado com esses termos.",
@@ -682,5 +685,9 @@
  "log_full": "Ver o registro completo",
  "import_check": "Confira a importação",
  "import_lost_headings": "Os títulos do arquivo não usam o estilo “Título” do Word. Reconheci {n} seções pelo nome: veja se estão certas em Seções.",
- "import_lost_no_headings": "Não reconheci os títulos das seções, e o artigo entrou inteiro em uma só. Parte da conferência depende delas: no Word, use o estilo “Título 1” nos títulos e importe de novo."
+ "import_lost_no_headings": "Não reconheci os títulos das seções, e o artigo entrou inteiro em uma só. Parte da conferência depende delas: no Word, use o estilo “Título 1” nos títulos e importe de novo.",
+ "overview_also": "Também em:",
+ "import_lost_pdf": "Este arquivo parece ter sido convertido de um PDF. Tirei os cabeçalhos repetidos e juntei parágrafos cortados, mas a conversão pode ter perdido links, tabelas e títulos. Se você tem o Word original, prefira importar ele.",
+ "prep_abstract_lang": "Resumo em outro idioma",
+ "prep_abstract_lang_other": "Sob “{head}”, o texto está em {lang}. Não achei o texto em {titled}."
 }

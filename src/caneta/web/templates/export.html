@@ -13,6 +13,7 @@
     <select name="csl">{% for k, n in [('apa','APA'),('abnt','ABNT'),('vancouver','Vancouver')] %}<option value="{{ k }}" {{ 'selected' if proj.data.get('csl','apa') == k }}>{{ n }}</option>{% endfor %}</select>
   </label>
 </form>
+{% if typed[0] %}<p class="notice">{{ t('refs_typed', n=typed[0], where=typed[1]) }} {{ t('refs_typed_export') }}</p>{% endif %}
 
 <div class="cards four">
   <a class="card button-card" href="/p/{{ proj.slug }}/export/docx">📝 Word (.docx)</a>

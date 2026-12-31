@@ -22,6 +22,10 @@ URGENT = RANK["alta"]
 def of(whole: manuscript_checks.Manuscript, sections: list[tuple[str, str, str, str]], refs: list[dict],
        material: str = "", word_limits: dict[str, int] | None = None) -> list[dict]:
     """The points of a manuscript; sections are (id, title, kind, text)."""
+    return in_order(once(_all(whole, sections, refs, material, word_limits)))
+
+
+def _all(whole, sections, refs, material, word_limits) -> list[dict]:
     out = []
     for sid, title, kind, text in sections:
         if not text.strip():
@@ -33,7 +37,26 @@ def of(whole: manuscript_checks.Manuscript, sections: list[tuple[str, str, str, 
                             "subject": SUBJECT_OF.get(g["members"][0]["rule"], "text"),
                             "urgent": RANK[g["prioridade"]] >= URGENT,
                             "says": list(dict.fromkeys(m["descricao"] for m in g["members"]))})
-    return in_order(out)
+    return out
+
+
+ONE_THING = {"12", "19"}  # rules whose message names the thing itself: a citation, the versions of the program
+
+
+def once(points: list[dict]) -> list[dict]:
+    """The same problem in several places is one point, with the other places in "also"."""
+    seen: dict[tuple, dict] = {}
+    out = []
+    for p in points:
+        key = tuple(p["says"])
+        if {m["rule"] for m in p["members"]} <= ONE_THING and key in seen:
+            first = seen[key]
+            first["also"].append(p)
+            first["mark"] += "," + p["mark"]
+        else:
+            seen[key] = p = p | {"also": []}
+            out.append(p)
+    return out
 
 
 def shown(excerpt: str, size: int = 150) -> str:
@@ -58,10 +81,11 @@ def points(project: Project) -> tuple[list[dict], list[dict]]:
     """(points still standing, points the author set aside)."""
     sections = [(s.id, s.title, s.kind, project.read_section(s.id)) for s in project.sections]
     limit = rounds._word_limit(project, "abstract")
-    found = of(manuscript_checks.Manuscript.of(project), sections, project.references(), rounds.material_text(project),
+    found = _all(manuscript_checks.Manuscript.of(project), sections, project.references(), rounds.material_text(project),
                {"abstract": limit} if limit else None)
     refused = {m for sid, *_ in sections for m in rounds.refused(project, sid)}
-    return [p for p in found if p["mark"] not in refused], [p for p in found if p["mark"] in refused]
+    standing, aside = [p for p in found if p["mark"] not in refused], [p for p in found if p["mark"] in refused]
+    return in_order(once(standing)), in_order(once(aside))
 
 
 def first(found: list[dict], n: int = 5) -> list[dict]:
@@ -74,7 +98,7 @@ def by_subject(found: list[dict]) -> list[tuple[str, list[dict]]]:
 
 
 def set_aside(project: Project, mark: str) -> None:
-    project.data["set_aside"] = [*dict.fromkeys([*(project.data.get("set_aside") or []), mark])]
+    project.data["set_aside"] = [*dict.fromkeys([*(project.data.get("set_aside") or []), *mark.split(",")])]
     project.save()
 
 

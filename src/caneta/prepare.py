@@ -81,7 +81,7 @@ def abstracts(project: Project) -> list[dict]:
             guessed = guess_language(own) if grounding.count_words(own) >= 15 else None
             lang = guessed or named or project.lang[:2]
             m = KEYWORDS_LINE.search(text)
-            out.append({"lang": lang, "section": s.id, "words": grounding.count_words(own),
+            out.append({"lang": lang, "titled": named or lang, "head": head.strip().capitalize(), "section": s.id, "words": grounding.count_words(own),
                         "chars": len(" ".join(grounding.plain(own).split())),
                         "keywords": split_keywords(m.group(1)) if m else []})
     for s in project.sections:  # keywords in a section of their own
@@ -140,6 +140,10 @@ def checklist(project: Project) -> list[dict]:
         else:
             add("keywords", "todo", "prep_keywords_none", f"/s/{a['section']}")
         items[-1]["title"] += f" ({where['lang']})"
+    for a in found:
+        if a["titled"] != a["lang"] and a["titled"] not in {x["lang"] for x in found}:
+            add("abstract_lang", "todo", "prep_abstract_lang_other", f"/s/{a['section']}", head=a["head"],
+                lang=tr(f"lang_{a['lang']}"), titled=tr(f"lang_{a['titled']}"))
     missing = [lang for lang in norms["languages"] if lang not in {a["lang"] for a in found}]
     if missing and found:
         add("languages", "todo", "prep_languages_missing", f"/s/{first}",

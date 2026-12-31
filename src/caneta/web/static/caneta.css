@@ -169,6 +169,7 @@ ol.points .line { display: flex; gap: 14px; justify-content: space-between; alig
 ol.points p { margin: 0; min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; } ol.points .what { font-weight: 600; }
 ol.points .where { flex: 0 1 auto; max-width: 45%; font-size: .88rem; text-align: right; }
 ol.points .quote { margin-top: 4px; color: var(--muted); font-style: italic; font-size: .9rem; } ol.points button { flex: none; margin-top: 6px; }
+ol.points .also { font-style: normal; }
 details.subject { margin: 6px 0; } details.subject summary { cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px; }
 details.subject[open] summary { margin-bottom: 8px; }
 .side { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }

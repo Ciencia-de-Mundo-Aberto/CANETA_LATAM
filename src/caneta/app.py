@@ -29,6 +29,7 @@ from . import (
     ingest,
     jobs,
     journals,
+    manuscript_checks,
     manuscript_import,
     merge,
     norms,
@@ -286,7 +287,7 @@ def create_app(token: str | None = None) -> FastAPI:
     def overview_aside(slug: str, mark: str = Form("")):
         proj = store.load(slug)
         if mark:
-            overview.set_aside(proj, mark[:200])
+            overview.set_aside(proj, mark[:5000])
         else:
             overview.bring_back(proj)
         return to(f"/p/{slug}/overview")
@@ -569,7 +570,8 @@ def create_app(token: str | None = None) -> FastAPI:
         refs = proj.references()
         basis = {r["id"]: discovery.basis_kind(proj, r) for r in refs}
         preview = {r["id"]: discovery.basis_preview(proj, r) for r in refs}
-        return render(request, "references.html", proj=proj, refs=refs, ref_label=references.label, basis=basis,
+        return render(request, "references.html", proj=proj, refs=refs,
+                      typed=(0, "") if refs else manuscript_checks.typed_list(proj), ref_label=references.label, basis=basis,
                       preview=preview,
                       missing=sum(1 for k in basis.values() if k == "Só o título"),
                       ocr_available=extras.ocr_available(), semantic_on=semantic.enabled(),
@@ -809,7 +811,8 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.get("/p/{slug}/export", response_class=HTMLResponse)
     def export_page(request: Request, slug: str):
         proj = store.load(slug)
-        return render(request, "export.html", proj=proj, warnings=export.warnings(proj), people=authors.get(proj),
+        return render(request, "export.html", proj=proj,
+                      typed=(0, "") if proj.references() else manuscript_checks.typed_list(proj), warnings=export.warnings(proj), people=authors.get(proj),
                       has_tex=bool(shutil.which("tectonic") or shutil.which("xelatex")),
                       templates=[p.name for p in (proj.path / "templates").glob("*")] if (proj.path / "templates").is_dir()
                       else [])

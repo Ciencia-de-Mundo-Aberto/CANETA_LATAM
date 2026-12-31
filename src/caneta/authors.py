@@ -265,6 +265,26 @@ def from_project_source(project: Project) -> list[dict]:
     return from_latex(source) if source else []
 
 
+def from_opening(text: str) -> tuple[list[dict], str]:
+    """Who signs, read from the lines between the title and the abstract of a Word file, and what is left of them.
+    Only lines with a valid ORCID iD are read as a person; a single other short line is where they all work."""
+    people, rest = [], []
+    for block in filter(str.strip, re.split(r"\n\s*\n|\\\n", text)):
+        plain = " ".join(re.sub(r"\[([^\]]*)\]\([^)]*\)|<([^>\s]+)>", r"\1\2", block).replace("\\", "").split())
+        oid = valid_orcid(plain)
+        name = re.split(r"\s*(?:[(,;:|]|\bORCID\b|\^|\d|https?:)", re.sub(r"[*_]+", "", plain), maxsplit=1)[0].strip()
+        if oid and 2 <= len(name.split()) <= 9 and name[:1].isupper() and len(ORCID.findall(plain)) == 1:
+            mail = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", plain)
+            people.append({"name": name, "email": mail.group(0) if mail else "", "orcid": oid, "affiliation": ""})
+        else:
+            rest.append((block, plain))
+    if people and len(rest) == 1 and len(rest[0][1].split()) <= 25 and "@" not in rest[0][1]:
+        for p in people:
+            p["affiliation"] = re.sub(r"[*_]+", "", rest[0][1])
+        rest = []
+    return people, "\n\n".join(b for b, _ in rest) if people else text
+
+
 # ------------------------------------------------------------------ ORCID
 def valid_orcid(value: str) -> str | None:
     """The bare iD (checksum verified) from '0000-0002-1825-0097' or an orcid.org URL, else None."""

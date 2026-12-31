@@ -287,6 +287,9 @@
  "fetch_fulltext": "Download full text of selected",
  "fetch_fulltext_desc": "≈5–20 s per paper; used to compare results.",
  "no_refs": "No references yet. Search open literature or upload a .bib.",
+ "refs_typed": "The reference list is typed in the text, under “{where}”: {n}. It goes into the file as it is.",
+ "refs_typed_more": "The review compares the citations with it. If you upload a .bib, its references show up here.",
+ "refs_typed_export": "Changing the style does not change that list, and the BibTeX and CSL-JSON files come out empty.",
  "results_title": "Search results",
  "results_intro": "Tick the papers you want to use. Bibliographic data comes from open databases (SciELO/DOAJ/Crossref).",
  "no_results": "Nothing found with these terms.",
@@ -682,5 +685,9 @@
  "log_full": "See the full log",
  "import_check": "Check the import",
  "import_lost_headings": "The headings of the file do not use Word's “Heading” style. I recognized {n} sections by name: see whether they are right in Sections.",
- "import_lost_no_headings": "I did not recognize the section headings, so the whole article came in as one section. Part of the check depends on them: in Word, use the “Heading 1” style for the headings and import again."
+ "import_lost_no_headings": "I did not recognize the section headings, so the whole article came in as one section. Part of the check depends on them: in Word, use the “Heading 1” style for the headings and import again.",
+ "overview_also": "Also in:",
+ "import_lost_pdf": "This file seems to have been converted from a PDF. I removed repeated headers and joined broken paragraphs, but the conversion may have lost links, tables and headings. If you have the original Word file, import that instead.",
+ "prep_abstract_lang": "Abstract in another language",
+ "prep_abstract_lang_other": "Under “{head}”, the text is in {lang}. I did not find the text in {titled}."
 }

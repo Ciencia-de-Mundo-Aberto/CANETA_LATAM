@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from . import authors, config, import_report, ingest, latex_figures, references
+from . import authors, config, from_pdf, import_report, ingest, latex_figures, references
 from . import project as store
 from .sections import fold, guess_kind
 
@@ -134,8 +134,9 @@ SECTION_NAME = re.compile(
     r"discuss?(?:ao|oes|ion|iones|ions)|conclus(?:ao|oes|ion|iones|ions)|consideracoes finais|consideraciones finales|"
     r"final remarks|limitac(?:oes|iones)|limitations|agradecimentos?|agradecimientos|acknowledge?ments|financiamento|"
     r"financia(?:cion|miento)|funding|conflitos? de interesses?|conflictos? de intere(?:s|ses)|conflicts? of interest|"
-    r"refer(?:encias|ences)(?: bibliograficas)?|bibliogra(?:fia|phy)")
-NUMBER = re.compile(r"^((?:\d+|[ivx]+)(?:\.\d+)*)\\?[.)]?\s*[-–—]?\s+", re.I)
+    r"refer(?:encias|ences)(?: bibliograficas)?|bibliogra(?:fia|phy)|anexos?|apendices?|appendi(?:x|ces)|"
+    r"contribui(?:cao|coes) (?:de autoria|d[eo]s autores)|author contributions|contribuciones de los autores")
+NUMBER = re.compile(r"^((?:\d+|[ivx]+|[A-H](?=\.\d))(?:\.\d+)*)\\?[.)]?\s*[-–—]?\s+", re.I)
 LABEL = re.compile(r"^[*_]*(resumo|resumen|abstract)[*_]*\s*[:.–—-]+[*_]*\s+(?=\S)", re.I)
 CAPTION = re.compile(r"(?:tabela|quadro|figura|grafico|imagem|mapa|fonte|tabla|cuadro|imagen|fuente|table|figure|chart|source)\b")
 LONGEST_HEADING, LONGEST_TITLE = 90, 250
@@ -149,9 +150,13 @@ def headings_by_hand(md: str) -> tuple[str | None, str, int]:
     """(title, text with "#" on the headings, how many) for a text that has none marked. A paragraph is a heading
     when it is the usual name of a section; with two of those, so are the short ones written in the same way (all
     bold or all capitals). (None, md, 0) when the names are not there."""
-    blocks = [b.strip("\n") for b in re.split(r"\n[^\S\n]*\n", md) if b.strip()]  # tables need their indentation
+    md_ = re.sub(r"(?m)^(\*{2,3}[^*\n]+\*{2,3})\\\n", r"\1\n\n", md)  # a bold line and the text under it, in one paragraph
+    blocks = [b.strip("\n") for b in re.split(r"\n[^\S\n]*\n", md_) if b.strip()]  # tables need their indentation
     short = [len(b) <= LONGEST_HEADING and "\n" not in b and not _bare(b).endswith((".", ";", ",", ":")) for b in blocks]
-    names = [s and bool(SECTION_NAME.fullmatch(fold(NUMBER.sub("", _bare(b))).strip())) for b, s in zip(blocks, short, strict=True)]
+    said = [NUMBER.sub("", _bare(b)).strip() if s else "" for b, s in zip(blocks, short, strict=True)]
+    # the first time only: the name comes back in tables and in lists of what the article has
+    names = [bool(SECTION_NAME.fullmatch(fold(t))) and not t[0].islower() and fold(t) not in map(fold, said[:i])
+             for i, t in enumerate(said)]
     labels = [LABEL.match(b) for b in blocks]
     if sum(names) < 2:
         return None, md, 0
@@ -159,7 +164,7 @@ def headings_by_hand(md: str) -> tuple[str | None, str, int]:
 
     def looks(b: str) -> str:
         text = _bare(b)
-        return "bold" if re.fullmatch(r"\*\*[^*]+\*\*", b) else "capitals" if text.isupper() and len(text) > 3 else ""
+        return "bold" if re.fullmatch(r"(?:\*{2,3}[^*]+\*{2,3}\s*)+", b) else "capitals" if text.isupper() and len(text) > 3 else ""
 
     own = [_bare(b) for b, n in zip(blocks, names, strict=True) if n]
     form = {looks(b) for b, n in zip(blocks, names, strict=True) if n} - {""}
@@ -169,7 +174,7 @@ def headings_by_hand(md: str) -> tuple[str | None, str, int]:
         text = _bare(b)
         if names[i] or i > first and short[i] and looks(b) in form and re.search(r"[^\W\d_]{3}", b) and not CAPTION.match(fold(text)):
             number = NUMBER.match(text)
-            deeper = not names[i] and ("." in number.group(1) if number else numbered or capitals and not text.isupper())
+            deeper = "." in number.group(1) if number else not names[i] and (numbered or capitals and not text.isupper())
             out.append(("## " if deeper else "# ") + text)
             found += not deeper
         elif labels[i]:
@@ -217,6 +222,21 @@ def split(md: str) -> tuple[str | None, list[Part]]:
     return title, parts
 
 
+ABSTRACT_NAME = re.compile(r"resumo|resumen|abstract|summary")
+
+
+def _front_matter(parts: list[Part]) -> list[Part]:
+    """The opening of a Word file often has who signs and then "Resumo" as a plain line: two different things."""
+    if not parts or parts[0].title != "Abertura":
+        return parts
+    lines = parts[0].body.splitlines()
+    at = next((i for i, line in enumerate(lines) if ABSTRACT_NAME.fullmatch(fold(_bare(line)).strip(" .:"))), None)
+    if at is None or any(guess_kind(p.title) == "abstract" for p in parts[1:]):
+        return parts
+    before, abstract = "\n".join(lines[:at]).strip(), "\n".join(lines[at + 1:]).strip("\n")
+    return ([Part("Abertura", before)] if before else []) + [Part(_bare(lines[at]).strip(" .:"), abstract)] + parts[1:]
+
+
 # ------------------------------------------------------------------ import
 ABSTRACT_TITLE = {"pt_BR": "Resumo", "es": "Resumen", "en": "Abstract"}
 
@@ -245,7 +265,9 @@ def import_article(path: Path, lang: str = "auto", title: str | None = None) -> 
         meta, md = to_markdown(source, fig_dir)
         figures = sorted(p.relative_to(fig_dir).as_posix() for p in fig_dir.rglob("*") if p.is_file())
         md = md.replace(fig_dir.resolve().as_posix() + "/", "figures/")  # images live in <project>/figures
-        by_hand = 0
+        by_hand, md_was_pdf = 0, False
+        if source.suffix.lower() in (".docx", ".odt", ".rtf"):
+            md, md_was_pdf = from_pdf.tidy(md)
         marked = any(map(HEADING.match, md.splitlines()))
         if marked:
             doc_title, parts = split(md)
@@ -269,6 +291,14 @@ def import_article(path: Path, lang: str = "auto", title: str | None = None) -> 
         abstract = _flat(meta.get("abstract"))
         if abstract and not any(p.title == "Abertura" for p in parts):
             proj.add_section(ABSTRACT_TITLE.get(lang, "Resumo"), "abstract", abstract + "\n")
+        parts = _front_matter(parts)
+        if not people and (opening := next((p for p in parts if p.title == "Abertura"), None)):
+            people, opening.body = authors.from_opening(opening.body)
+            if people:
+                proj.data["authors"] = authors.normalize(people)
+                proj.save()
+            if not opening.body.strip():
+                parts.remove(opening)
         has_abstract = any(guess_kind(p.title) == "abstract" for p in parts)
         for part in parts:
             if part.title == "Abertura" and has_abstract and not abstract:  # who signs, not what the article says
@@ -281,7 +311,8 @@ def import_article(path: Path, lang: str = "auto", title: str | None = None) -> 
                 proj.add_section(part.title, None, part.body + "\n", label=part.label)
         added, broken = _import_bibs(proj, bibs)
         report = import_report.lost(source) | ({"bibs": len(broken)} if broken else {}) | \
-            ({"headings": by_hand} if by_hand else {} if marked or not md.strip() else {"no_headings": 1})
+            ({"headings": by_hand} if by_hand else {} if marked or not md.strip() else {"no_headings": 1}) | \
+            ({"pdf": 1} if md_was_pdf else {})
         if report:  # shown until the author dismisses it
             proj.data["import_report"] = report
             proj.save()
