@@ -1,0 +1,43 @@
+# Temporário: ensaio do instalador, sem tag, sem release e sem guardar arquivos. Esta branch sai depois do teste.
+name: Ensaio do instalador
+on:
+  push:
+    branches: [ensaio-instalador-windows]
+permissions:
+  contents: read
+env:
+  ALVO: dd39e8e9e63b01f810fa51adc230b4146b4d8b81
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - name: Gera o .exe como no lancamento
+        run: uv run python scripts/build_release.py
+      - name: Gera de novo, apontando para o commit de teste (a tag ainda nao existe)
+        run: uv run python ensaio/gera.py
+      - name: Ensaio
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONIOENCODING: utf-8
+        run: uv run --with pyautogui --with pillow python ensaio/ensaio.py
+  ps1:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.bat sem git e sem uv
+        shell: pwsh
+        run: ./ensaio/ps1.ps1
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.sh sem git
+        run: sh ensaio/mac.sh
