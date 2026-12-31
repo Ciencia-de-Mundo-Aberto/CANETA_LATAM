@@ -172,10 +172,12 @@ class Project:
         return out
 
     def log_ai(self, purpose: str, provider: str, model: str, prompt: str, ok: bool, section: str | None = None,
-               duration_s: float | None = None) -> None:
-        """Transparency: every AI call is recorded (never the text itself, only its hash)."""
+               duration_s: float | None = None, url: str | None = None) -> None:
+        """Transparency: every AI call is recorded (never the text itself, only its hash). `url` is the address of
+        the service, when it has one: its host is kept if it is not this computer."""
+        host = {"host": h} if url and (h := config.away(url)) else {}
         self.log("ai_call", purpose=purpose, provider=provider, model=model, section=section, ok=ok,
-                 prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(), duration_s=duration_s)
+                 prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(), duration_s=duration_s, **host)
 
     # ------------------------------------------------------------------ sections
     @property
@@ -339,7 +341,8 @@ def create(title: str, lang: str = "pt_BR", mode: str = "B", structure: str = "i
         (path / sub).mkdir(parents=True, exist_ok=True)
     data = {"title": title.strip() or "Manuscrito", "lang": lang if lang in config.LANGS else "pt_BR",
             "mode": mode, "journal": None, "csl": "apa", "created_at": now(), "updated_at": now(),
-            "caneta_version": _version(), "sections": []}
+            "caneta_version": _version(), "sections": [],
+            "departures": True}  # everything sent out of the computer is in the log since the beginning (sheet.py)
     atomic_write(path / PROJECT_FILE, yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
     write_json(path / "references.json", [])
     project = Project(path)

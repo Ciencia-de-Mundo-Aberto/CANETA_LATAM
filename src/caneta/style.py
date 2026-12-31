@@ -24,6 +24,14 @@ def enabled() -> bool:
     return config.load().languagetool in ("public", "local")
 
 
+def goes_to() -> str:
+    """The host the text is sent to; "" when the author's own server is on this computer."""
+    cfg = config.load()
+    if cfg.languagetool == "public":
+        return "languagetool.org"
+    return config.away(cfg.languagetool_url) if cfg.languagetool == "local" else ""
+
+
 def check(text: str, lang: str = "pt_BR", timeout: float = 30) -> list[dict]:
     cfg = config.load()
     if cfg.languagetool == "off":

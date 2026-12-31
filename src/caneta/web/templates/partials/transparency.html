@@ -1,0 +1,6 @@
+{# what the log says about AI and about what left the computer: ai, left, since (see sheet.py) #}
+<p>{{ ai | join(' ') }}</p>
+{% if left %}<p>{{ t('sheet_left') }}</p>
+<ul>{% for line in left %}<li>{{ line }}</li>{% endfor %}</ul>
+{% elif not since %}<p>{{ t('sheet_left_none') }}</p>{% endif %}
+{% if since %}<p class="small muted">{{ t('sheet_since') }}</p>{% endif %}

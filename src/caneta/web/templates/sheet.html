@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ t('sheet_title') }} · {{ proj.title }}{% endblock %}
+{% block body %}
+<div class="row noprint">
+  <button type="button" class="primary" onclick="window.print()">🖨 {{ t('sheet_print') }}</button>
+  <a class="small" href="/p/{{ proj.slug }}/overview">← {{ t('nav_overview') }}</a>
+  <span class="small muted">{{ t('sheet_pdf') }}</span>
+</div>
+<article class="sheet">
+  <p class="small muted">{{ t('sheet_title') }} · {{ today }} · CANETA {{ version }}{% if proj.data.get('example') %} · <strong>{{ t('overview_example') }}</strong>{% endif %}</p>
+  <h1>{{ proj.title }}</h1>
+  <p class="small muted">{{ t('overview_size', sections=proj.sections | length, words=words) }}</p>
+  <p class="notice warn">{{ t('sheet_not_a_seal') }}</p>
+
+  <h2>{{ t('sheet_open', n=found | length) }}</h2>
+  {% if not found %}<p>{{ t('overview_empty') if empty else t('sheet_open_none') }}</p>{% else %}
+  <p class="small muted">{{ t('sheet_open_how') }}</p>{% endif %}
+  {% if urgent %}
+  <h3>{{ t('sheet_first') }}</h3>
+  <ul class="tick">{% for p in urgent %}
+    <li><strong>{{ p.says | join(' ') }}</strong> <span class="muted">{{ p.section_title }}</span><br><q>{{ p.shown }}</q></li>{% endfor %}
+  </ul>{% endif %}
+  {% for name, mine in subjects %}
+  <h3>{{ t('subject_' ~ name) }}</h3>
+  <ul class="tick">{% for p in mine %}
+    <li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}</span>{% if p.brief %} <q>{{ p.brief }}</q>{% endif %}</li>{% endfor %}
+  </ul>{% endfor %}
+  {% if aside %}
+  <h3>{{ t('sheet_aside') }}</h3>
+  <ul>{% for p in aside %}<li>{{ p.says | join(' ') }} <span class="muted">{{ p.section_title }}</span></li>{% endfor %}</ul>{% endif %}
+
+  <h2>{{ t('overview_missing') }}</h2>
+  {% if todo %}<ul class="tick">{% for i in todo %}<li><strong>{{ i.title }}.</strong> {{ i.detail }}</li>{% endfor %}</ul>{% endif %}
+  {% if check %}<p class="small">{{ t('sheet_check') }} {{ check | map(attribute='title') | join(' · ') }}.</p>{% endif %}
+  {% if proj.journal %}<p class="small">{{ t('sheet_journal') }} <strong>{{ proj.journal.name }}</strong></p>{% endif %}
+
+  <h2>{{ t('sheet_unchecked') }}</h2>
+  <ul>
+    <li>{{ t('sheet_people') }}</li>
+    <li>{{ t('overview_grammar_off' if cfg.languagetool == 'off' else 'sheet_grammar_on') | safe }}</li>
+    <li>{{ t('sheet_references') }}</li>
+  </ul>
+
+  <h2>{{ t('sheet_transparency') }}</h2>
+  {% include "partials/transparency.html" %}
+
+  <h2>{{ t('sheet_notes') }}</h2>
+  <div class="lines" aria-hidden="true"><div></div><div></div><div></div><div></div><div></div></div>
+</article>
+{% endblock %}

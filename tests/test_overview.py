@@ -87,7 +87,7 @@ def test_what_is_corrected_leaves_and_what_does_not_apply_stays_out(client):
     refused = next(p for p in after if "PMAE" in p["descricao"])
     client.post(f"/p/{slug}/overview/aside", data={"mark": refused["mark"]})
     now, aside = overview.points(store.load(slug))
-    assert aside == 1 and refused["mark"] not in {p["mark"] for p in now}
+    assert [p["mark"] for p in aside] == [refused["mark"]] and refused["mark"] not in {p["mark"] for p in now}
     data = rounds.run_round(store.load(slug), refused["section"], rounds.NullProvider())  # nor in the review
     assert next(g for g in data["groups"] if "PMAE" in g["descricao"])["state"] == "rejeitado"
     client.post(f"/p/{slug}/overview/aside", data={"mark": ""})

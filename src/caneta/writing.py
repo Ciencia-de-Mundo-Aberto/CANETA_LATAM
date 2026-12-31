@@ -65,7 +65,8 @@ def _require_llm(provider: Provider) -> None:
 def _run(project: Project, provider: Provider, purpose: str, section_id: str, prompt: str, schema: dict,
          on_log=None) -> dict:
     res = provider.complete(prompt, schema=schema, on_log=on_log)
-    project.log_ai(purpose, provider.name, provider.model, prompt, res.ok, section_id, res.duration_s)
+    project.log_ai(purpose, provider.name, provider.model, prompt, res.ok, section_id, res.duration_s,
+                   url=getattr(provider, "base_url", None))
     if not res.ok:
         raise WritingError(res.error or "falha na IA")
     return res.data or {}

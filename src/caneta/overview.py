@@ -54,15 +54,14 @@ def in_order(points: list[dict]) -> list[dict]:
     return [p for _, p in sorted(zip(keys, points, strict=True), key=lambda x: x[0])]
 
 
-def points(project: Project) -> tuple[list[dict], int]:
-    """(points still standing, how many the author set aside)."""
+def points(project: Project) -> tuple[list[dict], list[dict]]:
+    """(points still standing, points the author set aside)."""
     sections = [(s.id, s.title, s.kind, project.read_section(s.id)) for s in project.sections]
     limit = rounds._word_limit(project, "abstract")
     found = of(manuscript_checks.Manuscript.of(project), sections, project.references(), rounds.material_text(project),
                {"abstract": limit} if limit else None)
     refused = {m for sid, *_ in sections for m in rounds.refused(project, sid)}
-    standing = [p for p in found if p["mark"] not in refused]
-    return standing, len(found) - len(standing)
+    return [p for p in found if p["mark"] not in refused], [p for p in found if p["mark"] in refused]
 
 
 def first(found: list[dict], n: int = 5) -> list[dict]:

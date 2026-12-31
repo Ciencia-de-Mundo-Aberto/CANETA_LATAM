@@ -6,6 +6,7 @@ import json
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 APP_DIR = Path(os.environ.get("CANETA_HOME", Path.home() / ".caneta"))
 CONFIG_FILE = APP_DIR / "config.json"
@@ -34,6 +35,12 @@ class Config:
     @property
     def projects_path(self) -> Path:
         return Path(self.projects_dir)
+
+
+def away(url: str) -> str:
+    """The host of an address when it is another computer; "" when it is this one."""
+    host = urlsplit(url).hostname or ""
+    return "" if host in ("localhost", "127.0.0.1", "::1") else host
 
 
 def load() -> Config:

@@ -210,6 +210,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     # 1b) grammar/style without AI (LanguageTool), only when the author turned it on
     if style.enabled():
         try:
+            if host := style.goes_to():
+                project.log("sent", to=host, what="text", section=section_id)
             kept_lt, _ = anchoring.screen(style.check(text, project.lang), text, "gramatica", cap=25,
                                           strict_quote=False)
             write_json(folder / "outputs" / "gramatica.json", {"findings": kept_lt})
@@ -228,7 +230,8 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
             log(f"[{role}] revisando com {provider.name} {provider.model}…")
             schema = finding_schema(assisted) | ({"citacoes": citations.SCHEMA} if role == "referencias" else {})
             res = provider.complete(prompt, schema=schema, on_log=None)
-            project.log_ai("review", provider.name, provider.model, prompt, res.ok, section_id, res.duration_s)
+            project.log_ai("review", provider.name, provider.model, prompt, res.ok, section_id, res.duration_s,
+                           url=getattr(provider, "base_url", None))
             return role, res
 
         with ThreadPoolExecutor(max_workers=3) as pool:

@@ -6,6 +6,7 @@ import html
 import secrets
 import shutil
 import tempfile
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,6 +36,8 @@ from . import (
     prepare,
     references,
     semantic,
+    sheet,
+    style,
     writing,
 )
 from . import project as store
@@ -116,7 +119,8 @@ def create_app(token: str | None = None) -> FastAPI:
             config.save(cfg)
         shown = [p for p in store.list_projects() if not p.data.get("example")]
         return render(request, "home.html", projects=shown, sample=example.points(cfg.lang),
-                      stays=cfg.languagetool != "public" and cfg.provider in ("none", "ollama"))
+                      stays=not style.goes_to() and (cfg.provider == "none" or cfg.provider == "ollama"
+                                                          and not config.away(cfg.base_url)))
 
     @app.get("/sobre", response_class=HTMLResponse)
     def about(request: Request):
@@ -270,6 +274,13 @@ def create_app(token: str | None = None) -> FastAPI:
                       empty=not any(proj.read_section(s.id).strip() for s in proj.sections),
                       journals=journals.suggest_for(journal_text(proj), k=3), journal_day=journals.day,
                       todo=[i for i in items if i["state"] == "todo"], check=[i for i in items if i["state"] == "check"])
+
+    @app.get("/p/{slug}/sheet", response_class=HTMLResponse)
+    def sheet_page(request: Request, slug: str):
+        proj, lang = store.load(slug), config.load().lang
+        return render(request, "sheet.html", proj=proj, today=journals.day(date.today().isoformat(), lang),
+                      words=thousands(overview.words(proj), lang),
+                      empty=not any(proj.read_section(s.id).strip() for s in proj.sections), **sheet.of(proj))
 
     @app.post("/p/{slug}/overview/aside")
     def overview_aside(slug: str, mark: str = Form("")):
@@ -667,6 +678,8 @@ def create_app(token: str | None = None) -> FastAPI:
         """The page shows the status of the list at once; this asks DOAJ and updates each journal on the screen."""
         rows = [r for r in map(journals.get, dict.fromkeys(id[:30])) if r]
         try:
+            if asked := journals.to_ask(rows):
+                store.load(slug).log("sent", to="doaj.org", what="issn", journals=asked)
             now = journals.doaj_status(rows)
         except Exception:  # noqa: BLE001 - no network, DOAJ down or changed: the dated list still stands
             now = None
@@ -726,6 +739,8 @@ def create_app(token: str | None = None) -> FastAPI:
             rows[idx - 1], rows[idx] = rows[idx], rows[idx - 1]
         elif verb == "orcid" and idx is not None:
             try:
+                if authors.valid_orcid(rows[idx]["orcid"]):
+                    proj.log("sent", to="orcid.org", what="orcid")
                 found = authors.from_orcid(rows[idx]["orcid"])
                 for k in ("name", "affiliation", "email"):
                     rows[idx][k] = rows[idx][k] or found[k]
@@ -829,7 +844,8 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.get("/p/{slug}/log", response_class=HTMLResponse)
     def log_page(request: Request, slug: str):
         proj = store.load(slug)
-        return render(request, "log.html", proj=proj, events=list(reversed(proj.events(500))))
+        return render(request, "log.html", proj=proj, events=list(reversed(proj.events(500))),
+                      ai=sheet.ai(proj), left=sheet.left(proj), since=not proj.data.get("departures"))
 
     # ------------------------------------------------------------------ jobs
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)

@@ -66,6 +66,8 @@ uv tool uninstall caneta
 ### O que a CANETA faz
 
 - **O artigo inteiro em uma tela.** Escolha o arquivo e veja a Visão geral: os pontos mais sérios primeiro, cada um com o trecho e um link para o lugar no texto, três revistas gratuitas, o que falta para enviar e o que não foi conferido. Sem configurar nada e sem IA. A primeira tela traz um exemplo inventado, com erros de propósito, para ver antes como funciona.
+- **Folha para imprimir.** Os pontos em aberto, o que falta para enviar, o que não foi conferido, se houve IA na CANETA e o que saiu do computador, para mostrar a quem orienta ou assina o artigo com você. Não é um selo de pronto.
+- **Word sem estilos de título.** Se os títulos das seções estão só em negrito ou em maiúsculas, a importação os reconhece pelo nome e avisa para você conferir.
 - **Dois começos.**
   - **Importar um artigo pronto:** `.docx`, `.odt`, `.md`, `.tex` ou o **`.zip` de um projeto LaTeX**, com vários arquivos `\input`/`\include` e `.bib`. O texto é dividido em seções. Título, autores e resumo são lidos do próprio documento, e as referências do `.bib` são importadas.
   - **Começar do zero:** você escreve uma tela por vez, com a ajuda do seu material (resultados, artigos e notas em `.zip`; PDFs são convertidos automaticamente).

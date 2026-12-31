@@ -210,6 +210,13 @@ def citations_preserved(before: str, after: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ structural checks (from paper-maker)
+def only_labels(text: str) -> bool:
+    """Names, affiliations, e-mails: short lines, none of them with a sentence."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return all(len(line.split()) <= 15 and not re.search(r"[.!?…]\W*$", line) for line in lines) and \
+        lines[-1].split()[-1][:1].isupper()
+
+
 def ends_mid_sentence(body: str) -> bool:
     body = without_keywords(body)  # "Palavras-chave: a; b; c" ends an abstract without a full stop
     blocks = [b.strip() for b in re.split(r"\n\s*\n", body.strip()) if b.strip()]
@@ -302,7 +309,7 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
                                tr("check_claim_do")))
     for m in PLACEHOLDER.finditer(text):
         out.append(finding("5", m.group(0), tr("check_pending"), "baixa", "Imprecisão", tr("check_pending_do")))
-    if text.strip() and ends_mid_sentence(text):
+    if text.strip() and ends_mid_sentence(text) and not only_labels(text):
         last = text.strip().splitlines()[-1]
         last = re.sub(r"^\S*\s+", "", last[-80:]) if len(last) > 80 else last  # not from the middle of a word
         out.append(finding("6", last, tr("check_cut"), "alta", "Erro"))

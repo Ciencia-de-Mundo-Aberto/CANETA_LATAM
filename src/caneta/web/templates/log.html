@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block body %}
 <h1>{{ t('log_title') }}</h1>
+{% include "partials/transparency.html" %}
+<p class="small"><a href="/p/{{ proj.slug }}/sheet">{{ t('sheet_button') }} →</a></p>
+<details><summary>{{ t('log_full') }}</summary>
 <p>{{ t('log_intro') }}</p>
 <table class="list small">
   <tr><th>{{ t('when') }}</th><th>{{ t('event') }}</th><th>{{ t('details') }}</th></tr>
@@ -12,4 +15,5 @@
   </tr>
   {% endfor %}
 </table>
+</details>
 {% endblock %}

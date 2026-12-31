@@ -128,7 +128,7 @@ def _lead(name: str) -> str:
 
 def read_list(text: str) -> list[Entry]:
     entries: list[Entry] = []
-    for block in re.split(r"\n\s*\n|\n(?=\s*(?:[-*+]|\[?\d{1,3}[.)\]])\s)", text):
+    for block in re.split(r"\n\s*\n|\n(?=\s*(?:[-*+]|\[?\d{1,3}[.)\]])\s)", without_tables(text)):
         block = " ".join(re.sub(r"^\s*(?:[-*+>]|\\?\[?\d{1,3}[.)\]\\]+)\s+", "", block.strip()).split())
         bare = re.sub(r"[*_\\]+", "", block)
         if len(bare) < 25 or block.startswith(("#", "|", "<!--")):

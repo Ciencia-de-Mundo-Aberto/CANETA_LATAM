@@ -97,6 +97,14 @@ def curated(row: dict) -> dict:
     return next((r for r in load_index() if r["id"] == row.get("curated")), {})
 
 
+def to_ask(rows: list[dict]) -> list[str]:
+    """The journals DOAJ will really be asked about (the others were answered less than 30 days ago)."""
+    from latam_oa_mcp import server as mcp
+
+    known = mcp._load_diamond_cache()
+    return [r["id"] for r in rows if any(i.strip().upper() not in known for i in r["issn"])]
+
+
 def doaj_status(rows: list[dict]) -> dict[str, dict]:
     """Ask DOAJ now whether these journals are still free: {id: {"status", "checked"}}. Only their ISSNs are
     sent. Answers are kept for 30 days; `checked` is the day DOAJ really answered. Raises httpx.HTTPError."""

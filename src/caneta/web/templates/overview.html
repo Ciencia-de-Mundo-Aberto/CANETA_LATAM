@@ -12,6 +12,7 @@
 
 <div class="over">
   <section>
+    <p class="small"><a href="/p/{{ proj.slug }}/sheet">🖨 {{ t('sheet_button') }} →</a> <span class="muted">{{ t('sheet_button_why') }}</span></p>
     {% if found %}
     <h2>{{ t('overview_start') }}</h2>
     <ol class="points">{% for p in first %}{% include "partials/point.html" %}{% endfor %}</ol>
@@ -23,7 +24,7 @@
     {% endfor %}
     <p class="small muted">{{ t('overview_live') }}</p>
     {% endif %}
-    {% if aside %}<div class="row small muted">{{ t('overview_aside_n', n=aside) }}
+    {% if aside %}<div class="row small muted">{{ t('overview_aside_n', n=aside | length) }}
       {% if proj.data.get('set_aside') %}<button class="ghost small" hx-post="/p/{{ proj.slug }}/overview/aside">{{ t('overview_bring_back') }}</button>{% endif %}</div>{% endif %}
   </section>
 
