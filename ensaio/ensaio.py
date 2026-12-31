@@ -40,37 +40,43 @@ def fecha():
         subprocess.run(["taskkill", "/f", "/t", "/im", n], capture_output=True)
     time.sleep(3)
 
+def retangulo():
+    from ctypes import wintypes
+    r = wintypes.RECT(); ctypes.windll.user32.GetWindowRect(janela("Instalador da CANETA"), ctypes.byref(r)); return r.left, r.top, r.right, r.bottom
+
 def acha_botao():
-    im = ImageGrab.grab().convert("RGB"); w, h = im.size; px = im.load()
-    pts = [(x, y) for y in range(0, h, 3) for x in range(0, w, 3) if all(abs(a - b) < 6 for a, b in zip(px[x, y], (0xF2, 0xC1, 0x4E)))]
-    if not pts: return None
+    if not janela("Instalador da CANETA"): return None
+    x0, y0, x1, y1 = retangulo(); im = ImageGrab.grab().convert("RGB"); w, h = im.size; px = im.load()
+    pts = [(x, y) for y in range(max(0, y0 + 300), min(h - 50, y1), 2) for x in range(max(0, x0), min(w, x1), 2) if all(abs(a - b) < 6 for a, b in zip(px[x, y], (0xF2, 0xC1, 0x4E)))]
+    if len(pts) < 200: return None
     xs, ys = sorted(p[0] for p in pts), sorted(p[1] for p in pts)
     return xs[len(xs) // 2], ys[len(ys) // 2]
 
-def instala(exe, git, nome, espera=420):
+def roda(nome):
+    out = subprocess.run(["tasklist", "/fi", f"imagename eq {nome}", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
+    return nome in out
+
+def instala(exe, git, nome, espera=420, move=False):
+    """Clica no botão e espera o instalador terminar: nenhum uv nem powershell trabalhando para ele por 12 s."""
     print(f"\n=== {nome}", flush=True)
-    p = subprocess.Popen([str(exe)], env=limpo(git))
+    ja = portas(); p = subprocess.Popen([str(exe)], env=limpo(git))
     for _ in range(60):
         time.sleep(1)
         if janela("Instalador da CANETA"): break
     time.sleep(3)
-    u = ctypes.windll.user32; u.SetForegroundWindow(janela("Instalador da CANETA")); time.sleep(1)
-    foto(nome + "-1-janela")
-    b = acha_botao(); diz(nome + ": janela abre com o botão", b, str(b))
+    u = ctypes.windll.user32; j = janela("Instalador da CANETA")
+    if move: u.SetWindowPos(j, 0, 150, 10, 0, 0, 1)
+    u.SetForegroundWindow(j); time.sleep(1)
+    print("   janela:", retangulo()); foto(nome + "-1-janela")
+    b = acha_botao(); diz(nome + ": janela abre com o botão à vista", b, str(b))
     if not b: p.kill(); return False
-    pyautogui.click(*b); t = time.time(); abriu = False
+    pyautogui.click(*b); t = time.time(); quieto = time.time()
     while time.time() - t < espera:
-        time.sleep(3)
-        if portas(): abriu = True; break
-        c = acha_botao()
-        if time.time() - t > 20 and c:
-            # o botão volta ao amarelo ativo só no erro; o texto apagado muda, então confere pela foto
-            im = ImageGrab.grab().convert("RGB"); x, y = b
-            escuro = sum(1 for i in range(-60, 60) for j in range(-8, 8) if sum(im.getpixel((x + i, y + j))) < 200)
-            if escuro > 40: break
-    print(f"   {round(time.time() - t)} s"); time.sleep(12)
-    foto(nome + "-2-fim")
-    return abriu
+        time.sleep(1)
+        if roda("uv.exe") or time.time() - t < 15: quieto = time.time()
+        if time.time() - quieto > 12: break
+    print(f"   {round(time.time() - t - 12)} s"); foto(nome + "-2-fim")
+    return portas() if not ja else None
 
 def app(porta):
     """Abre o caneta.exe instalado sem navegador e devolve uma função que pede páginas."""
@@ -88,7 +94,7 @@ def app(porta):
         except OSError: time.sleep(1)
     def go(path, body=None, head=None):
         r = op.open(urllib.request.Request(f"http://127.0.0.1:{porta}{path}", data=body, headers=head or {}), timeout=120)
-        return r.status, r.geturl(), r.read()
+        return r.status, r.headers.get("HX-Redirect") or r.headers.get("Location") or r.geturl(), r.read()
     return p, go, t
 
 def multipart(campos, arq, nome):
@@ -132,16 +138,17 @@ def paginas(go, slug, lista):
 def desinstala():
     uv = H / ".local/bin/uv.exe"
     uv = str(uv) if uv.exists() else shutil.which("uv")
-    r = subprocess.run([uv, "tool", "uninstall", "caneta"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run([uv, "tool", "uninstall", "caneta"], env=limpo(False), capture_output=True, text=True, encoding="utf-8", errors="replace")
     print("  ", (r.stdout + r.stderr).strip()); return r.returncode
 
 for n in ("uv.exe", "uvx.exe", "uvw.exe"): (H / ".local/bin" / n).unlink(missing_ok=True)
+subprocess.run(["reg", "add", r"HKLM\SOFTWARE\Policies\Microsoft\Edge", "/v", "HideFirstRunExperience", "/t", "REG_DWORD", "/d", "1", "/f"], capture_output=True)
 info = subprocess.run(["powershell", "-NoProfile", "-c", "(Get-ComputerInfo).OsName; (Get-MpComputerStatus).RealTimeProtectionEnabled; (Get-AuthenticodeSignature C:/ensaio/lancamento.exe).Status; (Get-Item C:/ensaio/lancamento.exe).VersionInfo | Format-List ProductName,CompanyName,FileVersion"], capture_output=True, text=True, encoding="utf-8", errors="replace")
 print(info.stdout.strip(), info.stderr[-300:])
 
 # 1. o instalador publicado hoje, sem Git: mostra se o defeito existe no Windows
 r = subprocess.run(["gh", "release", "download", "v0.1.11", "-R", "Ciencia-de-Mundo-Aberto/CANETA_LATAM", "-p", "*.exe", "-O", "C:/ensaio/velho.exe"], capture_output=True, text=True); print(r.stderr)
-a = instala(D / "velho.exe", False, "velho-sem-git", 240)
+a = instala(D / "velho.exe", False, "velho-sem-git", 240, True)
 print("   0.1.11 publicada, sem Git: abriu?", a, "|", versao()); fecha()
 desinstala() if CANETA.exists() else None
 
@@ -159,7 +166,7 @@ print("   depois de desinstalar: atalhos", [f.exists() for f in LNKS], "| ícone
 for f in LNKS: f.unlink(missing_ok=True)
 
 # 3. atualização da 0.1.11 (instalada com Git, como ela pede)
-a = instala(D / "velho.exe", True, "velho-com-git"); print("   0.1.11 com Git:", a, versao()); fecha()
+a = instala(D / "velho.exe", True, "velho-com-git", 420, True); print("   0.1.11 com Git:", a, versao()); fecha()
 p, go, t = app(9411); slug = importa(go); p.kill(); fecha()
 base = projetos(); antes = digitais(base); print("   artigos em", base.relative_to(H), len(antes), "seções")
 a = instala(D / "novo.exe", False, "atualiza")
@@ -167,12 +174,23 @@ diz("atualiza da 0.1.11 por cima, sem Git", a and versao() == "caneta 0.1.12", v
 diz("textos do artigo iguais depois de atualizar", antes and digitais(base) == antes)
 p, go, t = app(9412); st, _, c = go("/"); diz("tela inicial mostra o artigo antigo", slug in c.decode())
 ruins = paginas(go, slug, ["", "/overview", "/sheet", "/prepare", "/journal", "/export", "/log", "/export/docx", "/checkpoint"])
-diz("telas e exportação com o artigo antigo", not ruins, str(ruins)); p.kill(); fecha()
+diz("telas e exportação com o artigo antigo", not ruins, str(ruins))
+go("/setup/lang", b"lang=pt_BR", {"Content-Type": "application/x-www-form-urlencoded"}); p.kill(); fecha()
 
-# 4. com a CANETA aberta durante a atualização
+# 3b. as telas no navegador que a própria CANETA abre
+os.startfile(LNKS[0]); time.sleep(15); pyautogui.hotkey("win", "up"); time.sleep(1); foto("tela-1-inicio")
+for i, x in enumerate((f"/p/{slug}/overview", f"/p/{slug}/sheet", f"/p/{slug}/sections"), 2):
+    pyautogui.hotkey("ctrl", "l"); pyautogui.write(f"127.0.0.1:8765{x}", interval=0.02); pyautogui.press("enter"); time.sleep(6); foto(f"tela-{i}")
+fecha()
+
+# 4. com a CANETA aberta durante a instalação
 p, go, t = app(9413)
-a = instala(D / "novo.exe", False, "aberta", 150); print("   instalar com a CANETA aberta:", a, versao()); fecha()
-print("   ainda abre?", versao())
-diz("desinstala e mantém os artigos", (desinstala() == 0 if CANETA.exists() else True) and digitais(base) == antes)
+instala(D / "novo.exe", False, "aberta", 200)
+st = "responde" if go("/")[0] == 200 else "parou"
+print("   instalar com a CANETA aberta: a que estava aberta", st, "| versão:", versao()); p.kill(); fecha(); print("   versão depois de fechar:", versao() or "não abre")
+if versao() != "caneta 0.1.12":
+    instala(D / "novo.exe", False, "conserta"); diz("instalar de novo com ela fechada conserta", versao() == "caneta 0.1.12", versao()); fecha()
+diz("artigos intactos", digitais(base) == antes)
+r = desinstala(); diz("desinstala e mantém os artigos", r == 0 and not CANETA.exists() and digitais(base) == antes)
 print("\nRESUMO"); [print("  ", "ok " if v else "NÃO", n) for n, v in OK]
 sys.exit(0 if all(v for _, v in OK) else 1)
