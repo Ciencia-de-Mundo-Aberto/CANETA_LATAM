@@ -97,7 +97,9 @@ class Installer:
     def __init__(self, root: tk.Tk):
         self.root = root
         root.title("Instalador da CANETA")
-        root.geometry("660x600")
+        # near the top and never taller than the screen: on a 768-pixel one the button ended up behind the taskbar
+        height = min(600, root.winfo_screenheight() - 120)
+        root.geometry(f"660x{height}+{max(0, (root.winfo_screenwidth() - 660) // 2)}+20")
         root.configure(bg="white")
         try:
             root.iconbitmap(str(BUNDLE / "caneta.ico"))
@@ -111,6 +113,8 @@ class Installer:
                  bg=BRAND, font=("Segoe UI", 10)).pack(anchor="w", padx=18, pady=(0, 14))
         body = tk.Frame(root, bg="white")
         body.pack(fill="both", expand=True, padx=18, pady=12)
+        buttons = tk.Frame(body, bg="white")
+        buttons.pack(side="bottom", fill="x")  # first, so that a small window cuts the log and not the button
         tk.Label(body, bg="white", justify="left", wraplength=600, font=("Segoe UI", 10), text=(
             "Assistente aberto de escrita científica, seção por seção, com citações de revistas "
             "Diamond Open Access (SciELO, DOAJ).\n\nO instalador vai baixar do GitHub o uv (que traz o Python), a CANETA e as "
@@ -136,8 +140,6 @@ class Installer:
         self.status.pack(anchor="w")
         self.log = scrolledtext.ScrolledText(body, height=9, font=("Consolas", 9), state="disabled")
         self.log.pack(fill="both", expand=True, pady=6)
-        buttons = tk.Frame(body, bg="white")
-        buttons.pack(fill="x")
         self.button = tk.Button(buttons, text="Instalar e abrir", bg=ACCENT, fg="#1b2624", relief="flat",
                                 font=("Segoe UI", 11, "bold"), padx=16, pady=6, command=self.start)
         self.button.pack(side="right")
