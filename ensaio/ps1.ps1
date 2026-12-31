@@ -12,6 +12,13 @@ Start-Sleep 6
 Get-Content C:\e\log.txt | ForEach-Object { $_ -replace 'auth\?t=\S+', 'auth' } | Select-Object -Last 14
 $v = & "$HOME\.local\bin\caneta.exe" --version
 "$v | abriu: $ok | atalho: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\CANETA.lnk")"
+"--- de novo, com a CANETA aberta"
+$q = powershell -NoProfile -ExecutionPolicy Bypass -File C:\e\install.ps1 2>&1 | Out-String
+$q.Substring(0, [Math]::Min(500, $q.Length))
+$v2 = & "$HOME\.local\bin\caneta.exe" --version
+$parou = ($q -match 'esta aberta') -and ($v2 -eq 'caneta 0.1.12')
+"parou antes de mudar: $parou"
+if (-not $parou) { $ok = $false }
 Stop-Process -Name caneta -Force -ErrorAction SilentlyContinue
 if (-not $ok -or $v -ne 'caneta 0.1.12') { exit 1 }
 exit 0

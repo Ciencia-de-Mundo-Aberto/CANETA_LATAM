@@ -193,10 +193,13 @@ fecha()
 # 4. com a CANETA aberta durante a instalação
 p, go, t = app(9413)
 instala(D / "novo.exe", False, "aberta", 200)
-st = "responde" if go("/")[0] == 200 else "parou"
-print("   instalar com a CANETA aberta: a que estava aberta", st, "| versão:", versao()); p.kill(); fecha(); print("   versão depois de fechar:", versao() or "não abre")
-if versao() != "caneta 0.1.12":
-    instala(D / "novo.exe", False, "conserta"); diz("instalar de novo com ela fechada conserta", versao() == "caneta 0.1.12", versao()); fecha()
+try: st = go("/")[0] == 200 and go(f"/p/{slug}/overview")[0] == 200
+except OSError: st = False
+diz("instalador para e a CANETA aberta continua funcionando", st and versao() == "caneta 0.1.12", versao())
+# fecha só a CANETA e clica em Tentar de novo na mesma janela
+subprocess.run(["taskkill", "/f", "/t", "/im", "caneta.exe"], capture_output=True); time.sleep(3)
+b = acha_botao(); print("   Tentar de novo em", b); pyautogui.click(*b); time.sleep(75); foto("aberta-3-de-novo")
+diz("Tentar de novo instala e abre", portas() and versao() == "caneta 0.1.12", versao()); fecha()
 diz("artigos intactos", digitais(base) == antes)
 r = desinstala(); diz("desinstala e mantém os artigos", r == 0 and not CANETA.exists() and digitais(base) == antes)
 print("\nRESUMO"); [print("  ", "ok " if v else "NÃO", n) for n, v in OK]

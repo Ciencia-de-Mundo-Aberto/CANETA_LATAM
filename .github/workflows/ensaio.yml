@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  ALVO: c592f8e5ec33f11985c2030f467424098beab9bb
+  ALVO: 7bad3a2c6f276cd05c5a4f65e56957497c557a8f
 jobs:
   exe:
     runs-on: windows-latest
