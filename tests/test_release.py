@@ -111,11 +111,19 @@ def test_install_sh_installs_the_tested_versions(tmp_path, source, offline):
     assert out.returncode == 0 and "opened" in out.stdout, out.stderr
     ran, versions = calls.read_text(encoding="utf-8"), tmp_path / "calls.versions"
     assert f"/v{VERSION}/src/caneta/data/tested-versions.txt" in ran or source
+    assert (f"/archive/v{VERSION}.zip" in ran) is not source and "git+" not in ran
     assert versions.exists() is not offline and ("--constraints" in ran) is not offline
     if offline:
         assert "versões testadas" in out.stdout  # says so, and installs anyway
     elif source:
         assert versions.read_bytes() == extras.TESTED_VERSIONS.read_bytes()
+
+
+@pytest.mark.parametrize("name", ["install.ps1", "install.sh", "packaging/installer_gui.py"])
+def test_installers_do_not_need_git(name):
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert not re.search(r"caneta @ git\+", text)
+    assert "#subdirectory=packages/latam-oa-mcp" in text and (ROOT / "packages/latam-oa-mcp/pyproject.toml").is_file()
 
 
 def test_windows_installers_use_the_tested_versions():

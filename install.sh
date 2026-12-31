@@ -39,17 +39,22 @@ LIST="src/caneta/data/tested-versions.txt"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 VERSIONS="$WORK/versions.txt"
+LIB=""
 if [ -n "${CANETA_SOURCE:-}" ]; then
   APP="$CANETA_SOURCE"
   cp "$CANETA_SOURCE/$LIST" "$VERSIONS" 2>/dev/null || VERSIONS=""
 else
-  APP="caneta @ git+$REPO@$REF"
+  # O .zip do GitHub, e não git+https: assim não é preciso ter o Git instalado. A biblioteca de busca
+  # vem do mesmo .zip.
+  ZIP="$REPO/archive/$REF.zip"
+  APP="caneta @ $ZIP"
+  LIB="latam-oa-mcp @ $ZIP#subdirectory=packages/latam-oa-mcp"
   curl -fLsS "$RAW/$REF/$LIST" -o "$VERSIONS" 2>/dev/null || VERSIONS=""
 fi
 if [ -z "$VERSIONS" ]; then
   echo "      (lista de versões testadas não encontrada; instalando as versões mais novas)"
 fi
-uv tool install --python 3.12 --force ${VERSIONS:+--constraints "$VERSIONS"} $EXTRA "$APP"
+uv tool install --python 3.12 --force ${VERSIONS:+--constraints "$VERSIONS"} $EXTRA ${LIB:+--with "$LIB"} "$APP"
 rm -rf "$WORK"
 uv tool update-shell >/dev/null 2>&1 || true
 

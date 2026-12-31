@@ -31,6 +31,7 @@ from tkinter import scrolledtext, ttk
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 REPO = "https://github.com/Ciencia-de-Mundo-Aberto/CANETA_LATAM"
 REF = "v0.1.12"  # kept equal to the project version by scripts/build_release.py
+ZIP = f"{REPO}/archive/{REF}.zip"  # not git+https: most people do not have Git installed
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 VERSIONS = BUNDLE / "tested-versions.txt"  # library versions of this release, put here by build_release.py
 BRAND, ACCENT = "#123c3a", "#f2c14e"
@@ -187,7 +188,7 @@ class Installer:
             if VERSIONS.is_file():
                 extra += ["--constraints", str(VERSIONS)]
             code = self.run([uv, "tool", "install", "--python", "3.12", "--force", *extra,
-                             f"caneta @ git+{REPO}@{REF}"])
+                             "--with", f"latam-oa-mcp @ {ZIP}#subdirectory=packages/latam-oa-mcp", f"caneta @ {ZIP}"])
             if code != 0:
                 raise RuntimeError("a instalação da CANETA falhou (veja o registro acima)")
             self.run([uv, "tool", "update-shell"])

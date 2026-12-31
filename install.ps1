@@ -39,7 +39,11 @@ try {
         $app = $env:CANETA_SOURCE
         Copy-Item (Join-Path $env:CANETA_SOURCE $list) $versions
     } else {
-        $app = "caneta @ git+$repo@$ref"
+        # O .zip do GitHub, e nao git+https: assim nao e preciso ter o Git instalado. A biblioteca de
+        # busca vem do mesmo .zip.
+        $zip = "$repo/archive/$ref.zip"
+        $app = "caneta @ $zip"
+        $extra += @("--with", "latam-oa-mcp @ $zip#subdirectory=packages/latam-oa-mcp")
         Invoke-WebRequest -UseBasicParsing "$raw/$ref/$list" -OutFile $versions
     }
     $extra += @("--constraints", $versions)
