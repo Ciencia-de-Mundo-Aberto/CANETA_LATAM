@@ -13,7 +13,7 @@
 
 <form hx-post="/setup/save" x-data="{ provider: '{{ cfg.provider }}', group: '{{ PROVIDERS[cfg.provider]['group'] if cfg.provider in PROVIDERS else 'none' }}' }">
   <input type="hidden" name="lang" value="{{ cfg.lang }}">
-  <h2>1. {{ t('setup_mode') }}</h2>
+  <h2>{{ t('setup_mode') }}</h2>
   <div class="cards four">
     {% for g, icon in [('paid','💳'),('local','💻'),('free','🧪'),('none','✋')] %}
     <label class="card choice" :class="group == '{{ g }}' && 'selected'">
@@ -24,7 +24,7 @@
     {% endfor %}
   </div>
 
-  <h2 x-show="group != 'none'">2. {{ t('setup_provider') }}</h2>
+  <h2 x-show="group != 'none'">{{ t('setup_provider') }}</h2>
   <div class="providers" x-show="group != 'none'">
     {% for pid, spec in PROVIDERS.items() if pid != 'none' %}
     <label class="provider" x-show="group == '{{ spec.group }}'">
@@ -66,21 +66,21 @@
     <p>{{ t('none_desc') }}</p>
   </div>
 
-  <h2>3. {{ t('setup_grammar') }}</h2>
+  <h2 id="gramatica">{{ t('setup_grammar') }}</h2>
   <div class="panel">
     <label><input type="radio" name="languagetool" value="off" {{ 'checked' if cfg.languagetool == 'off' }}> {{ t('lt_off') }}</label>
     <label><input type="radio" name="languagetool" value="public" {{ 'checked' if cfg.languagetool == 'public' }}> {{ t('lt_public') }}</label>
     <label><input type="radio" name="languagetool" value="local" {{ 'checked' if cfg.languagetool == 'local' }}> {{ t('lt_local') }}</label>
   </div>
 
-  <h2>4. {{ t('setup_folder') }}</h2>
+  <h2>{{ t('setup_folder') }}</h2>
   <div class="panel"><input name="projects_dir" value="{{ cfg.projects_dir }}"></div>
 
   <p class="privacy">🔒 {{ t('privacy_note') }}</p>
   <button class="primary big">{{ t('save_start') }}</button>
 </form>
 
-<h2 id="recursos">5. {{ t('extras_title') }}</h2>
+<h2 id="recursos">{{ t('extras_title') }}</h2>
 <p class="muted">{{ t('extras_intro') }}</p>
 <div class="cards">
   <div class="card">

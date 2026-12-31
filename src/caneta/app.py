@@ -21,6 +21,7 @@ from . import (
     checkpoint,
     config,
     discovery,
+    example,
     export,
     extras,
     i18n,
@@ -30,6 +31,7 @@ from . import (
     manuscript_import,
     merge,
     norms,
+    overview,
     prepare,
     references,
     semantic,
@@ -108,9 +110,13 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         cfg = config.load()
-        if not cfg.setup_done:
-            return RedirectResponse("/setup", status_code=303)
-        return render(request, "home.html", projects=store.list_projects())
+        if not cfg.setup_done:  # the first time: everything works with the defaults, in the language of the browser
+            cfg.lang = i18n.preferred(request.headers.get("accept-language", ""))
+            cfg.setup_done = True
+            config.save(cfg)
+        shown = [p for p in store.list_projects() if not p.data.get("example")]
+        return render(request, "home.html", projects=shown, sample=example.points(cfg.lang),
+                      stays=cfg.languagetool != "public" and cfg.provider in ("none", "ollama"))
 
     @app.get("/sobre", response_class=HTMLResponse)
     def about(request: Request):
@@ -160,11 +166,11 @@ def create_app(token: str | None = None) -> FastAPI:
                       has_key={p: bool(config.get_secret(p)) for p, s in registry.PROVIDERS.items() if s["needs_key"]})
 
     @app.post("/setup/lang")
-    def setup_lang(lang: str = Form(...)):
+    def setup_lang(lang: str = Form(...), back: str = Form("")):
         cfg = config.load()
         cfg.lang = lang if lang in config.LANGS else "pt_BR"
         config.save(cfg)
-        return to("/setup")
+        return to("/" if back == "home" else "/setup")
 
     @app.post("/setup/test", response_class=HTMLResponse)
     def setup_test(request: Request, provider_id: str = Form(...), model: str = Form(""), api_key: str = Form(""),
@@ -209,8 +215,12 @@ def create_app(token: str | None = None) -> FastAPI:
         proj = store.create(title, lang=lang, mode="B", structure=structure)
         return to(f"/p/{proj.slug}")
 
+    @app.post("/projects/example")
+    def project_example():
+        return to(f"/p/{example.open_project(config.load().lang).slug}/overview")
+
     @app.post("/projects/import")
-    async def project_import(file: UploadFile = File(...), lang: str = Form("pt_BR")):
+    async def project_import(file: UploadFile = File(...), lang: str = Form("auto")):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / Path(file.filename or "artigo.docx").name
             path.write_bytes(await file.read())
@@ -220,7 +230,7 @@ def create_app(token: str | None = None) -> FastAPI:
                 return refused(exc)
             except Exception as exc:  # noqa: BLE001 - pandoc, a damaged file...: the author needs the reason
                 return refused(i18n.tr("import_failed", error=str(exc).strip()[:300] or type(exc).__name__))
-        return to(f"/p/{proj.slug}")
+        return to(f"/p/{proj.slug}/overview")
 
     @app.post("/projects/checkpoint")
     async def project_checkpoint(file: UploadFile = File(...)):
@@ -242,6 +252,36 @@ def create_app(token: str | None = None) -> FastAPI:
 
     @app.get("/p/{slug}")
     def project_open(slug: str):
+        """An article that came ready opens on the overview; one being written, on the section that comes next."""
+        if store.load(slug).mode == "A":
+            return RedirectResponse(f"/p/{slug}/overview", status_code=303)
+        return project_sections(slug)
+
+    def thousands(n: int, lang: str) -> str:
+        return f"{n:,}" if lang == "en" else f"{n:,}".replace(",", ".")
+
+    @app.get("/p/{slug}/overview", response_class=HTMLResponse)
+    def overview_page(request: Request, slug: str):
+        proj = store.load(slug)
+        found, aside = overview.points(proj)
+        items = prepare.checklist(proj)
+        return render(request, "overview.html", proj=proj, found=found, aside=aside, first=overview.first(found),
+                      subjects=overview.by_subject(found), urgent=sum(p["urgent"] for p in found), words=thousands(overview.words(proj), config.load().lang),
+                      empty=not any(proj.read_section(s.id).strip() for s in proj.sections),
+                      journals=journals.suggest_for(journal_text(proj), k=3), journal_day=journals.day,
+                      todo=[i for i in items if i["state"] == "todo"], check=[i for i in items if i["state"] == "check"])
+
+    @app.post("/p/{slug}/overview/aside")
+    def overview_aside(slug: str, mark: str = Form("")):
+        proj = store.load(slug)
+        if mark:
+            overview.set_aside(proj, mark[:200])
+        else:
+            overview.bring_back(proj)
+        return to(f"/p/{slug}/overview")
+
+    @app.get("/p/{slug}/sections")
+    def project_sections(slug: str):
         proj = store.load(slug)
         sec = proj.next_open_section() or (proj.sections[0] if proj.sections else None)
         return RedirectResponse(f"/p/{slug}/s/{sec.id}" if sec else f"/p/{slug}/references", status_code=303)
@@ -609,13 +649,16 @@ def create_app(token: str | None = None) -> FastAPI:
         return to(f"/p/{slug}/references")
 
     # ------------------------------------------------------------------ journal
+    def journal_text(proj) -> str:
+        """What is compared with the journals: the title and the sections that say what the article is about."""
+        return proj.title + "\n" + "\n".join(proj.read_section(s.id) for s in proj.sections
+                                             if s.kind in ("abstract", "intro", "conclusion"))
+
     @app.get("/p/{slug}/journal", response_class=HTMLResponse)
     def journal_page(request: Request, slug: str, region: str = "la", q: str = ""):
         proj = store.load(slug)
-        text = proj.title + "\n" + "\n".join(proj.read_section(s.id) for s in proj.sections
-                                             if s.kind in ("abstract", "intro", "conclusion"))
         chosen = journals.get((proj.journal or {}).get("id", ""))
-        return render(request, "journal.html", proj=proj, found=journals.suggest_for(text, k=5, region=region),
+        return render(request, "journal.html", proj=proj, found=journals.suggest_for(journal_text(proj), k=5, region=region),
                       region=region, q=q, named=journals.find(q), chosen=chosen, meta=journals.meta(),
                       journal_day=journals.day)
 

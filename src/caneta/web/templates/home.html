@@ -1,41 +1,66 @@
 {% extends "base.html" %}
 {% block body %}
-<section class="hero">
+<div class="langs" role="group" aria-label="{{ t('interface_lang') }}">
+  {% for l, n in [('pt_BR','Português'),('es','Español'),('en','English')] %}
+  <button class="small {{ 'primary' if cfg.lang == l else 'ghost' }}" lang="{{ l[:2] }}" {{ 'aria-pressed=true' if cfg.lang == l }} hx-post="/setup/lang" hx-vals='{"lang": "{{ l }}", "back": "home"}'>{{ n }}</button>
+  {% endfor %}
+</div>
+<section class="hero lead">
   <h1>{{ t('home_title') }}</h1>
-  <p>{{ t('home_intro') }} <a href="/sobre">{{ t('about_link') }}</a></p>
+  <p>{{ t('home_intro') }}</p>
 </section>
 
-<div class="cards three">
-  <form class="card" hx-post="/projects/import" hx-encoding="multipart/form-data" hx-indicator="#busy-import">
-    <h2>📄 {{ t('mode_a_title') }}</h2>
-    <p>{{ t('mode_a_desc') }}</p>
-    <input type="file" name="file" accept=".docx,.odt,.tex,.zip,.md,.txt" required>
-    <label>{{ t('manuscript_lang') }}
-      <select name="lang">{% for l, n in [('pt_BR','Português'),('es','Español'),('en','English')] %}<option value="{{ l }}" {{ 'selected' if l == cfg.lang }}>{{ n }}</option>{% endfor %}</select>
-    </label>
-    <button>{{ t('import_article') }}</button>
-    <span id="busy-import" class="htmx-indicator">{{ t('working') }}</span>
-  </form>
+<div class="start">
+  <div class="card main">
+    <form class="stack" hx-post="/projects/import" hx-encoding="multipart/form-data" hx-indicator="#busy-import">
+      <h2 id="check-mine">{{ t('home_check') }}</h2>
+      <input type="file" name="file" accept=".docx,.odt,.tex,.zip,.md,.txt" aria-labelledby="check-mine" required>
+      <span class="small muted">{{ t('home_formats') }}</span>
+      <div class="row"><button class="primary big">{{ t('home_go') }}</button> <span id="busy-import" class="htmx-indicator">{{ t('working') }}</span></div>
+    </form>
+    <details class="small">
+      <summary>{{ t('home_scratch') }}</summary>
+      <form class="stack" hx-post="/projects/new">
+        <p class="muted">{{ t('mode_b_desc') }}</p>
+        <label>{{ t('working_title') }} <input name="title" required></label>
+        <label>{{ t('manuscript_lang') }}
+          <select name="lang">{% for l, n in [('pt_BR','Português'),('es','Español'),('en','English')] %}<option value="{{ l }}" {{ 'selected' if l == cfg.lang }}>{{ n }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ t('structure') }}
+          <select name="structure"><option value="imrad">{{ t('structure_imrad') }}</option><option value="empty">{{ t('structure_empty') }}</option></select>
+        </label>
+        <div class="row"><button>{{ t('start') }}</button></div>
+      </form>
+    </details>
+    <details class="small">
+      <summary>{{ t('home_saved') }}</summary>
+      <form class="stack" hx-post="/projects/checkpoint" hx-encoding="multipart/form-data">
+        <p class="muted" id="open-saved">{{ t('open_checkpoint_desc') }}</p>
+        <input type="file" name="file" accept=".caneta,.zip" aria-labelledby="open-saved" required>
+        <div class="row"><button>{{ t('open') }}</button></div>
+      </form>
+    </details>
+    <ul class="facts">
+      <li>{% if cfg.provider == 'none' %}{{ t('home_fact_no_ai') | safe }}{% else %}{{ t('home_fact_ai', name=PROVIDERS.get(cfg.provider, {}).get('label', cfg.provider)) | safe }}{% endif %}</li>
+      <li>{{ (t('home_fact_here' if stays else 'home_fact_saved') | safe).format(folder=cfg.projects_dir) }}</li>
+      {% if not cfg.assisted %}<li>{{ t('home_fact_author') | safe }}</li>{% endif %}
+    </ul>
+  </div>
 
-  <form class="card" hx-post="/projects/new">
-    <h2>✍️ {{ t('mode_b_title') }}</h2>
-    <p>{{ t('mode_b_desc') }}</p>
-    <input name="title" placeholder="{{ t('working_title') }}" required>
-    <label>{{ t('manuscript_lang') }}
-      <select name="lang">{% for l, n in [('pt_BR','Português'),('es','Español'),('en','English')] %}<option value="{{ l }}" {{ 'selected' if l == cfg.lang }}>{{ n }}</option>{% endfor %}</select>
-    </label>
-    <label>{{ t('structure') }}
-      <select name="structure"><option value="imrad">{{ t('structure_imrad') }}</option><option value="empty">{{ t('structure_empty') }}</option></select>
-    </label>
-    <button>{{ t('start') }}</button>
-  </form>
-
-  <form class="card" hx-post="/projects/checkpoint" hx-encoding="multipart/form-data">
-    <h2>💾 {{ t('open_checkpoint') }}</h2>
-    <p>{{ t('open_checkpoint_desc') }}</p>
-    <input type="file" name="file" accept=".caneta,.zip" required>
-    <button>{{ t('open') }}</button>
-  </form>
+  <aside class="card sample">
+    <h2>{{ t('home_example') }}</h2>
+    <p class="small muted">{{ t('home_example_desc') }}</p>
+    <div class="groups">
+      {% for p in sample[:3] %}
+      <article class="group pr-{{ p.prioridade }}">
+        <blockquote>“{{ p.shown }}”</blockquote>
+        <p>{{ p.says[0] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="small">{{ t('home_example_limits', n=sample | length) }}</p>
+    <div class="row"><button hx-post="/projects/example">{{ t('home_example_open') }}</button></div>
+  </aside>
 </div>
 
 {% if projects %}

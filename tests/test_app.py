@@ -42,7 +42,9 @@ def test_setup_then_full_section_cycle(client, fake, assisted, monkeypatch):
     cfg = config.load()
     cfg.setup_done = False
     config.save(cfg)
-    assert client.get("/", follow_redirects=False).headers["location"] == "/setup"
+    first = client.get("/", headers={"accept-language": "es-PE,es;q=0.9"}, follow_redirects=False)
+    assert first.status_code == 200 and "Lleva tu artículo" in first.text  # no settings to fill in before starting
+    assert config.load().setup_done and config.load().lang == "es"
     assert "NVIDIA NIM" in client.get("/setup").text
     r = client.post("/setup/save", data={"lang": "pt_BR", "provider_id": "none"})
     assert r.headers["HX-Redirect"] == "/" and config.load().setup_done

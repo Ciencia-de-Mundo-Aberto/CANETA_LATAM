@@ -10,13 +10,14 @@
   <script src="/static/vendor/htmx.min.js"></script>
   <script defer src="/static/vendor/alpine.min.js"></script>
 </head>
-<body data-request-failed="{{ t('request_failed') }}" data-server-gone="{{ t('server_gone') }}" data-save-failed="{{ t('save_failed') }}">
+<body data-request-failed="{{ t('request_failed') }}" data-server-gone="{{ t('server_gone') }}" data-save-failed="{{ t('save_failed') }}" data-passage-gone="{{ t('overview_passage_gone') }}">
   <header class="top">
     <a class="brand" href="/"><img src="/static/caneta.svg" alt="" width="28" height="28"> CANETA</a>
     <span class="tagline">{{ t('tagline') }}</span>
     <nav>
       {% if proj is defined and proj %}
-        <a href="/p/{{ proj.slug }}">{{ t('nav_sections') }}</a>
+        <a href="/p/{{ proj.slug }}/overview">{{ t('nav_overview') }}</a>
+        <a href="/p/{{ proj.slug }}/sections">{{ t('nav_sections') }}</a>
         <a href="/p/{{ proj.slug }}/references">{{ t('nav_references') }}</a>
         <a href="/p/{{ proj.slug }}/journal">{{ t('nav_journal') }}</a>
         <a href="/p/{{ proj.slug }}/authors">{{ t('nav_authors') }}</a>
@@ -25,7 +26,7 @@
         <a href="/p/{{ proj.slug }}/log">{{ t('nav_log') }}</a>
       {% endif %}
       <a href="/sobre">{{ t('nav_about') }}</a>
-      <a href="/setup" title="{{ t('nav_settings') }}">⚙ {{ PROVIDERS.get(cfg.provider, {}).get('label', cfg.provider) }}</a>
+      <a href="/setup" title="{{ t('nav_settings') }}">⚙ {{ t('group_none') if cfg.provider == 'none' else PROVIDERS.get(cfg.provider, {}).get('label', cfg.provider) }}</a>
     </nav>
   </header>
   {% if cfg.assisted %}<p class="assisted-on" role="status">✍️ {{ t('assisted_reminder') }} <a href="/setup#assistido">{{ t('nav_settings') }}</a></p>{% endif %}

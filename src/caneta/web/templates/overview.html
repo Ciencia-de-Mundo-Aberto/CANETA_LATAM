@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav_overview') }} · {{ proj.title }}{% endblock %}
+{% block body %}
+<div class="over-head">
+  <h1>{{ proj.title }}</h1>
+  <p class="muted small">{{ t('overview_size', sections=proj.sections | length, words=words) }}{% if proj.data.get('example') %} · <strong>{{ t('overview_example') }}</strong>{% endif %}</p>
+</div>
+{% include "partials/import_report.html" %}
+{% if empty %}<p class="notice"><strong>{{ t('overview_empty') }}</strong> {{ t('overview_empty_how') }}</p>
+{% elif found %}<p class="notice warn"><strong>{{ t('overview_sum', n=found | length) }}</strong> {{ t('overview_sum_how') }} {% if urgent %}{{ t('overview_urgent', n=urgent) }} {% endif %}{{ t('overview_errs') }}</p>
+{% else %}<p class="notice ok"><strong>{{ t('overview_none') }}</strong> {{ t('overview_none_how') }}</p>{% endif %}
+
+<div class="over">
+  <section>
+    {% if found %}
+    <h2>{{ t('overview_start') }}</h2>
+    <ol class="points">{% for p in first %}{% include "partials/point.html" %}{% endfor %}</ol>
+    <h2>{{ t('overview_all') }}</h2>
+    {% for name, mine in subjects %}
+    <details class="subject"><summary>{{ t('subject_' ~ name) }} <strong>{{ mine | length }}</strong></summary>
+      <ol class="points">{% for p in mine %}{% include "partials/point.html" %}{% endfor %}</ol>
+    </details>
+    {% endfor %}
+    <p class="small muted">{{ t('overview_live') }}</p>
+    {% endif %}
+    {% if aside %}<div class="row small muted">{{ t('overview_aside_n', n=aside) }}
+      {% if proj.data.get('set_aside') %}<button class="ghost small" hx-post="/p/{{ proj.slug }}/overview/aside">{{ t('overview_bring_back') }}</button>{% endif %}</div>{% endif %}
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>{{ t('overview_where') }}</h2>
+      {% if proj.journal %}<p>{{ t('overview_chosen') }} <strong>{{ proj.journal.name }}</strong></p>{% endif %}
+      {% if journals.level == 'short' %}<p class="small muted">{{ t('no_ranking') }}</p>
+      {% elif journals.level == 'none' %}<p class="small">{{ t('overview_no_journal') }}</p>
+      {% elif journals.level == 'weak' %}<p class="small warn">{{ t('journal_weak') }}</p>{% endif %}
+      {% if journals.results %}<ul>
+        {% for j in journals.results %}
+        <li><strong>{{ j.name }}</strong><br>
+          <span class="small">{% if j.status == 'doaj' %}<span class="ok">✓ {{ t('free_doaj', day=journal_day(j.checked, cfg.lang)) }}</span>{% elif j.status == 'journal' %}{{ t('free_journal', day=journal_day(j.checked, cfg.lang)) }}{% else %}<span class="warn">{{ t('free_unconfirmed') }}</span>{% endif %}</span>
+          {% if j.weeks %}<br><span class="small muted">{{ t('journal_weeks', n=j.weeks) }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>{% endif %}
+      <a class="small" href="/p/{{ proj.slug }}/journal">{{ t('overview_where_all') }} →</a>
+    </div>
+    <div class="panel">
+      <h2>{{ t('overview_missing') }}</h2>
+      <p>{% if todo %}<span class="badge prep-todo">{{ t('prep_state_todo') }}</span> {{ todo | length }} {% endif %}{% if check %}<span class="badge prep-check">{{ t('prep_state_check') }}</span> {{ check | length }}{% endif %}</p>
+      {% if todo %}<p class="small">{{ todo[:5] | map(attribute='title') | join(' · ') }}{{ '…' if todo | length > 5 }}</p>{% endif %}
+      <a class="small" href="/p/{{ proj.slug }}/prepare">{{ t('overview_missing_all') }} →</a>
+    </div>
+    <div class="panel">
+      <h2>{{ t('overview_unchecked') }}</h2>
+      <p class="small">{% if cfg.languagetool == 'off' %}{{ t('overview_grammar_off') | safe }} <a href="/setup#gramatica">{{ t('overview_turn_on') }}</a>{% else %}{{ t('overview_grammar_on') | safe }}{% endif %}</p>
+      {% if cfg.provider != 'none' %}<p class="small">{{ t('overview_ai_on') | safe }}</p>{% endif %}
+      <p class="small">{{ t('overview_people') | safe }}</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

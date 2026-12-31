@@ -167,12 +167,25 @@ def make_groups(findings: list[dict], number: int) -> list[dict]:
             "support": len(roles),
             "members": [{"role": f["role"], "prioridade": f["prioridade"], "descricao": f["descricao"],
                          "pergunta": norm(f.get("pergunta")), "acao_sugerida": f.get("acao_sugerida"),
-                         "source": f.get("source")} for f in sorted(members, key=lambda f: f is not top)],
+                         "source": f.get("source"), "rule": f.get("rule")} for f in sorted(members, key=lambda f: f is not top)],
         })
     return groups
 
 
 # ------------------------------------------------------------------ running a round
+def by_rules(whole: manuscript_checks.Manuscript, section_id: str, text: str, kind: str, refs: list[dict],
+             material: str = "", word_limit: int | None = None, fulltexts: dict[str, str] | None = None) -> list[dict]:
+    """What the program finds in a section without AI, seen with the rest of the manuscript."""
+    if section_id in {p.id for p in whole.lists}:  # a list of references is not prose
+        found = []
+    else:
+        found = grounding.check_section(text, kind, {r["id"] for r in refs}, material, refs=refs,
+                                        typed_list=bool(whole.entries), word_limit=word_limit)
+    found += manuscript_checks.check(whole, section_id)
+    found += grounding.check_numbers_against_fulltext(text, fulltexts or {})
+    return anchoring.screen(found, text, "fundamentacao", cap=60, strict_quote=False)[0]
+
+
 def run_round(project: Project, section_id: str, provider: Provider, roles: list[str] | None = None,
               include_adversary: bool = False, include_reader: bool = False, on_log=None) -> dict:
     sec = project.section(section_id)
@@ -186,19 +199,10 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
 
     # 1) grounding rules (always; this is the whole review in no-AI mode)
     refs = project.references()
-    known = {r["id"] for r in refs}
-    material = material_text(project)
-    whole = manuscript_checks.Manuscript.of(project)
-    if section_id in {p.id for p in whole.lists}:  # a list of references is not prose
-        rule_findings = []
-    else:
-        rule_findings = grounding.check_section(text, sec.kind, known, material, refs=refs, typed_list=bool(whole.entries),
-                                                word_limit=_word_limit(project, sec.kind))
-    rule_findings += manuscript_checks.check(whole, section_id)
     fulltexts = {r["id"]: full for r in refs if r["id"] in references.cited_keys(text)
                  and (full := discovery.read_fulltext(project, r))}
-    rule_findings += grounding.check_numbers_against_fulltext(text, fulltexts)
-    kept_rules, _ = anchoring.screen(rule_findings, text, "fundamentacao", cap=60, strict_quote=False)
+    kept_rules = by_rules(manuscript_checks.Manuscript.of(project), section_id, text, sec.kind, refs,
+                          material_text(project), _word_limit(project, sec.kind), fulltexts)
     write_json(folder / "outputs" / "fundamentacao.json", {"findings": kept_rules})
     findings = list(kept_rules)
     verdicts, errors, screened, checked = {}, {}, {}, []
@@ -248,7 +252,7 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
                 findings += kept
 
     groups = make_groups(findings, number)
-    _keep_rejections(project, section_id, number, groups)
+    _keep_rejections(project, section_id, groups)
     data = {"round": number, "section": section_id, "created_at": now(), "provider": provider.name,
             "model": provider.model, "verdicts": verdicts, "errors": errors, "screened": screened,
             "citations": checked, "groups": groups,
@@ -260,18 +264,28 @@ def run_round(project: Project, section_id: str, provider: Provider, roles: list
     return data
 
 
-def _keep_rejections(project: Project, section_id: str, number: int, groups: list[dict]) -> None:
-    """What the author rejected in the round before, with a reason, does not come back as open when the automatic
-    check says the same thing about the same passage."""
-    before = rounds(project, section_id)
-    if not before or before[-1] >= number:
-        return
-    said = {(norm(g["excerpt"]), g["descricao"]): g.get("decision") for g in load_round(project, section_id, before[-1])["groups"]
-            if g["state"] == REJECTED and g.get("roles") == ["fundamentacao"]}
+def mark(section_id: str, group: dict) -> str:
+    """The name of a finding of the rules, the same while the passage and what is said about it are the same."""
+    return f"{section_id}:{_sha(norm(group['excerpt']) + '|' + group['descricao'])[:16]}"
+
+
+def refused(project: Project, section_id: str) -> dict[str, dict]:
+    """Findings of the rules that the author refused, in the last review or on the overview: {mark: decision}."""
+    out = {m: {"reason": tr("overview_aside")} for m in map(str, project.data.get("set_aside") or []) if m.startswith(section_id + ":")}
+    last = latest(project, section_id)
+    for g in (last or {}).get("groups", []):
+        if g["state"] == REJECTED and g.get("roles") == ["fundamentacao"]:
+            out[mark(section_id, g)] = g.get("decision")
+    return out
+
+
+def _keep_rejections(project: Project, section_id: str, groups: list[dict]) -> None:
+    """What the author refused does not come back as open when the automatic check says the same thing about the
+    same passage."""
+    said = refused(project, section_id)
     for g in groups:
-        key = (norm(g["excerpt"]), g["descricao"])
-        if g.get("roles") == ["fundamentacao"] and key in said:
-            g["state"], g["decision"] = REJECTED, said[key]
+        if g.get("roles") == ["fundamentacao"] and mark(section_id, g) in said:
+            g["state"], g["decision"] = REJECTED, said[mark(section_id, g)]
 
 
 def _word_limit(project: Project, kind: str) -> int | None:
@@ -309,6 +323,7 @@ def _sha(text: str) -> str:
 # ------------------------------------------------------------------ author decisions
 STALE_MSG = ("este trecho não está mais no texto (a seção mudou depois da revisão): corrija direto no editor "
              "e clique em 'Já corrigi', ou rejeite/adie")
+TWICE_MSG = "este trecho aparece mais de uma vez na seção: corrija direto no editor e clique em 'Já corrigi'"
 
 
 def offered_edit(group: dict) -> dict | None:
@@ -319,11 +334,12 @@ def offered_edit(group: dict) -> dict | None:
 
 
 def mark_stale(text: str, groups: list[dict]) -> list[dict]:
-    """Flag open findings whose passage is no longer in the section exactly once (the text was polished,
-    edited or rewritten after the review): their edit buttons cannot work."""
+    """Flag open findings whose passage is no longer in the section (the text was polished, edited or rewritten
+    after the review). A ready correction also needs the passage to be there only once."""
     for g in groups:
-        target = (offered_edit(g) or {}).get("find") or g["excerpt"]
-        g["stale"] = g["state"] == OPEN and text.count(target) != 1
+        edit = offered_edit(g)
+        gone = text.count(edit["find"]) != 1 if edit else norm(g["excerpt"]) not in norm(text)
+        g["stale"] = g["state"] == OPEN and gone
     return groups
 
 
@@ -349,7 +365,7 @@ def decide(project: Project, section_id: str, number: int, group_id: str, action
             raise ReviewError("escreva o novo texto")
         target = (offered_edit(group) or {}).get("find") or group["excerpt"]
         if text.count(target) != 1:
-            raise ReviewError(STALE_MSG)
+            raise ReviewError(TWICE_MSG if target in text else STALE_MSG)
         project.write_section(section_id, text.replace(target, replace, 1), f"revisao {group_id} editada")
         group["state"] = EDITED
     elif action == "reject":

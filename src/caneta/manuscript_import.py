@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from . import authors, import_report, ingest, latex_figures, references
+from . import authors, config, import_report, ingest, latex_figures, references
 from . import project as store
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -164,7 +164,14 @@ def split(md: str) -> tuple[str | None, list[Part]]:
 ABSTRACT_TITLE = {"pt_BR": "Resumo", "es": "Resumen", "en": "Abstract"}
 
 
-def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) -> store.Project:
+def language_of(text: str) -> str:
+    """The language the article is written in, for the languages the app knows."""
+    from .prepare import guess_language
+
+    return {"pt": "pt_BR"}.get(code := guess_language(text[:20_000]), code)
+
+
+def import_article(path: Path, lang: str = "auto", title: str | None = None) -> store.Project:
     path = Path(path)
     staging = None
     bibs: list[Path] = []
@@ -183,6 +190,8 @@ def import_article(path: Path, lang: str = "pt_BR", title: str | None = None) ->
         md = md.replace(fig_dir.resolve().as_posix() + "/", "figures/")  # images live in <project>/figures
         doc_title, parts = split(md)
         name = title or _flat(meta.get("title")) or doc_title or path.stem
+        if lang not in config.LANGS:
+            lang = language_of(f"{name}\n{_flat(meta.get('abstract'))}\n{md}")
         proj = store.create(name, lang=lang, mode="A", structure="empty")
         if figures:
             shutil.copytree(fig_dir, proj.path / "figures", dirs_exist_ok=True)

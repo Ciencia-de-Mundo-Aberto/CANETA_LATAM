@@ -1,0 +1,11 @@
+{# one point of the overview: p; the link opens the section with the passage marked (caneta.showPassage) #}
+<li class="pr-{{ p.prioridade }}">
+  <div class="line">
+    <p class="what"><span class="badge pr-{{ p.prioridade }}">{{ p.prioridade }}</span> {{ p.says | join(' ') }}</p>
+    <a class="where" href="/p/{{ proj.slug }}/s/{{ p.section }}#trecho={{ p.excerpt[:160] | urlencode }}">{{ p.section_title }} · {{ t('overview_see') }} →</a>
+  </div>
+  <div class="line">
+    <p class="quote">“{{ p.shown }}”</p>
+    <button class="ghost small" hx-post="/p/{{ proj.slug }}/overview/aside" hx-vals='{{ {"mark": p.mark} | tojson }}'>{{ t('overview_not_mine') }}</button>
+  </div>
+</li>

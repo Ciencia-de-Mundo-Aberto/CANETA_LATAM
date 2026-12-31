@@ -15,11 +15,12 @@ window.caneta = (function () {
   function initEditor() {
     const area = document.getElementById("editor");
     if (!area || typeof EasyMDE === "undefined") return;
+    const count = (el) => { el.textContent = `${(mde ? mde.value() : area.value).match(/[^\s_*#|>-]\S*/g)?.length || 0} ${area.dataset.words}`; };
     mde = new EasyMDE({
       element: area,
       spellChecker: false,
       autoDownloadFontAwesome: false,
-      status: ["words", "lines"],
+      status: [{ className: "count", defaultValue: count, onUpdate: count }],
       placeholder: area.dataset.placeholder || "",
       renderingConfig: { sanitizerFunction: cleanHtml },
       // text labels instead of FontAwesome icons: no external font download
@@ -74,6 +75,33 @@ window.caneta = (function () {
       mde.codemirror.on("change", check);
     }
   }
+
+  // "#trecho=…" (from the overview): mark that passage in the section and bring it into view
+  function showPassage() {
+    const wanted = /^#trecho=(.+)$/.exec(window.location.hash);
+    if (!wanted) return;
+    let words;
+    try { words = decodeURIComponent(wanted[1]).split(/\s+/).filter(Boolean); } catch { return; }
+    const plain = document.querySelector(".readonly");  // an approved section is not in an editor
+    const text = mde ? mde.value() : plain ? plain.textContent : "";
+    const found = words.length && new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")).exec(text);
+    if (!found) { notify(document.body.dataset.passageGone); return; }
+    const end = found.index + found[0].length;
+    if (mde) {
+      const cm = mde.codemirror, from = cm.posFromIndex(found.index), to = cm.posFromIndex(end);
+      cm.getAllMarks().filter((m) => m.className === "passage").forEach((m) => m.clear());
+      cm.markText(from, to, { className: "passage" });
+      cm.setCursor(from);
+      cm.scrollIntoView({ from, to }, 160);
+    } else {
+      const mark = document.createElement("mark");
+      mark.className = "passage";
+      mark.textContent = found[0];
+      plain.replaceChildren(text.slice(0, found.index), mark, text.slice(end));
+      mark.scrollIntoView({ block: "center" });
+    }
+  }
+  window.addEventListener("hashchange", showPassage);
 
   // one task per section: while one runs (#job .running), the action buttons stay disabled
   function syncBusy() {
@@ -147,5 +175,5 @@ window.caneta = (function () {
     if (field && mde) field.value = mde.codemirror.getSelection() || "";
   }
 
-  return { initEditor, fillSelection };
+  return { initEditor, fillSelection, showPassage };
 })();

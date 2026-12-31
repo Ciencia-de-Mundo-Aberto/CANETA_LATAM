@@ -32,3 +32,12 @@ def translator(lang: str):
 def tr(key: str, /, **kw) -> str:
     """A string in the author's interface language, for messages written outside the templates."""
     return translator(config.load().lang)(key, **kw)
+
+
+def preferred(accept_language: str) -> str:
+    """The interface language for a browser's Accept-Language header; Portuguese when it asks for none of ours."""
+    for item in accept_language.lower().split(","):
+        code = item.split(";")[0].strip()[:2]
+        if code in ("pt", "es", "en"):
+            return {"pt": "pt_BR"}.get(code, code)
+    return "pt_BR"

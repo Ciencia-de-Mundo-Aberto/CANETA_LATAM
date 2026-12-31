@@ -24,13 +24,7 @@
   </aside>
 
   <section class="editor-col">
-    {% if proj.data.get('import_report') %}
-    <div class="notice warn" id="import-report">
-      <p><strong>{{ t('import_lost') }}</strong></p>
-      <ul>{% for kind, n in proj.data.import_report.items() %}<li>{{ t('import_lost_' ~ kind, n=n) }}</li>{% endfor %}</ul>
-      <button class="small ghost" hx-post="/p/{{ proj.slug }}/import-report/dismiss" hx-target="#import-report" hx-swap="outerHTML">{{ t('understood') }}</button>
-    </div>
-    {% endif %}
+    {% include "partials/import_report.html" %}
     <div class="sec-head">
       <form class="inline" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/meta" hx-trigger="change">
         <input class="sec-title" name="title" value="{{ sec.title }}">
@@ -53,7 +47,7 @@
       <div class="readonly markdown">{{ text }}</div>
     {% else %}
       <form id="editor-form" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/save" hx-target="#save-status">
-        <textarea id="editor" name="text" data-placeholder="{{ t('editor_placeholder') }}">{{ text }}</textarea>
+        <textarea id="editor" name="text" data-placeholder="{{ t('editor_placeholder') }}" data-words="{{ t('words_count') }}">{{ text }}</textarea>
         <div class="row">
           <button class="primary">{{ t('save') }}</button> <span id="save-status" class="muted"></span>
           <span class="spacer"></span>
@@ -71,7 +65,7 @@
 
     <h2 id="revisao">{{ t('review') }}</h2>
     {% if latest %}
-      <p class="muted">{{ t('round') }} {{ latest.round }} · {{ latest.provider }} {{ latest.model }} · {{ latest.created_at[:16].replace('T',' ') }}
+      <p class="muted">{{ t('round') }} {{ latest.round }} · {% if latest.provider == 'none' %}{{ t('round_no_ai') }}{% else %}{{ latest.provider }} {{ latest.model }}{% endif %} · {{ latest.created_at[:16].replace('T',' ') }}
         </p>
       {% include "partials/verdicts.html" %}
       <div class="groups">
@@ -89,9 +83,10 @@
     {% if sec.state != 'approved' %}
     <form class="tool" hx-post="/p/{{ proj.slug }}/s/{{ sec.id }}/review" hx-target="#job" hx-include="#editor">
       <h4>🔎 {{ t('tool_review') }}</h4>
-      <p class="small">{{ t('tool_review_desc') }}</p>
+      {% if cfg.provider == 'none' %}<p class="small">{{ t('tool_review_rules_desc') }}</p>
+      {% else %}<p class="small">{{ t('tool_review_desc') }}</p>
       <label class="small"><input type="checkbox" name="reader" value="1"> {{ t('with_reader') }}</label>
-      <label class="small"><input type="checkbox" name="adversary" value="1"> {{ t('with_adversary') }}</label>
+      <label class="small"><input type="checkbox" name="adversary" value="1"> {{ t('with_adversary') }}</label>{% endif %}
       <button>{{ t('run_review') }}</button>
     </form>
 
@@ -170,4 +165,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/vendor/purify.min.js"></script><script src="/static/vendor/easymde.min.js"></script><script>caneta.initEditor();</script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/purify.min.js"></script><script src="/static/vendor/easymde.min.js"></script><script>caneta.initEditor(); caneta.showPassage();</script>{% endblock %}

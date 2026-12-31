@@ -44,7 +44,7 @@ NUMBER = re.compile(r"\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d
 CLAUSE = re.compile(r"(?:;|,(?!\d)|(?<!\d),)(?![^\[]*\])|\b(?:enquanto|whereas|while|mientras)\b")
 # not after "et al.", "Fig.", "cf."…, which are followed by "(" or a capital in the middle of a sentence
 SENTENCE = re.compile(r"(?<=[.!?])(?<!\bal\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\bex\.)(?<!\bp\.)(?<!\bpp\.)(?<!\b[Ff]ig\.)"
-                      r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(]|@\w)")
+                      r"(?<!\b[Ee]q\.)(?<!\b[Tt]ab\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bProf\.)\s+(?=[*_]{0,2}[A-ZÁÉÍÓÚÂÊÔÃÕÇ\[(]|@\w)")
 
 
 def finding(rule: str, excerpt: str, description: str, priority: str = "média", label: str = "Evidência insuficiente",
@@ -303,7 +303,8 @@ def check_section(text: str, kind: str, known_keys: set[str], material_text: str
     for m in PLACEHOLDER.finditer(text):
         out.append(finding("5", m.group(0), tr("check_pending"), "baixa", "Imprecisão", tr("check_pending_do")))
     if text.strip() and ends_mid_sentence(text):
-        last = text.strip().splitlines()[-1][-80:]
+        last = text.strip().splitlines()[-1]
+        last = re.sub(r"^\S*\s+", "", last[-80:]) if len(last) > 80 else last  # not from the middle of a word
         out.append(finding("6", last, tr("check_cut"), "alta", "Erro"))
     for title in empty_headings(text):
         out.append(finding("7", title, tr("check_heading"), "média", "Estrutura"))

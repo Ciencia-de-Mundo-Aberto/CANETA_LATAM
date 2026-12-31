@@ -455,8 +455,10 @@ def missing_floats(ms: Manuscript, part: Part) -> list[dict]:
         lost = [(p, m) for n, (p, m) in numbers.items() if n not in there[kind]]
         here = [m for p, m in lost if p.id == part.id]
         if here:
-            out.append(_one("16", around(part.text, here[0].start(), here[0].end()), "check_float", "alta", "Erro",
-                            "check_float_do", what=", ".join(m.group(0) for m in here)))
+            none = not there[kind]  # not even one in the whole file: more likely lost on the way than all missing
+            out.append(_one("16", around(part.text, here[0].start(), here[0].end()), "check_float_none" if none else "check_float",
+                            "média" if none else "alta", "Erro", "check_float_none_do" if none else "check_float_do",
+                            what=", ".join(m.group(0) for m in here)))
     labels = set(re.findall(r"#([\w:.-]+)|\\label\{([^}]+)\}", "\n".join(p.text for p in ms.parts)))
     known = {a or b for a, b in labels}
     if known:
@@ -557,7 +559,7 @@ def acronyms(ms: Manuscript, part: Part) -> list[dict]:
     def explained(a: str) -> bool:
         a = re.escape(a)
         return bool(re.search(rf"\((?:[^()\n]{{0,40}}[;,:] ?)?[\"“*_]*{a}s?\b[^()\n]{{0,60}}\)|\b{a}s?\b[*_]* ?\([^()\d\n]{{8,}}\)|"
-                              rf"\b{a}\b[*_]* ?(?:[—–:=]| - |---?) ?[A-ZÀ-Þ][^\W\d_]+ \w+|\w{{4,}} ?(?:[—–]| - |---?) ?{a}\b|"
+                              rf"\b{a}\b[*_]* ?(?:[—–:=]| - |---?) ?[A-ZÀ-Þ][^\W\d_]+ \w+|\b{a} ?= ?[^\W\d_]{{3,}}|\w{{4,}} ?(?:[—–]| - |---?) ?{a}\b|"
                               rf"\bsiglas? (?:em ingl[êe]s )?(?:de |para )?[^.\n]{{0,30}}\b{a}\b", whole))
 
     lost = [(a, m) for a, m in used(part).items() if a not in before and a not in listed and not explained(a)]
