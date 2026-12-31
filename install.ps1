@@ -13,6 +13,10 @@ Write-Host ""
 Write-Host "  CANETA - Central de Assistencia e Navegacao para Escrita de Textos Avancados" -ForegroundColor Green
 Write-Host ""
 
+if (Get-Process caneta -ErrorAction SilentlyContinue) {
+    throw "A CANETA esta aberta. Salve o texto, feche a janela dela e rode o instalador de novo. Nada foi mudado."
+}
+
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "[1/3] Instalando o uv (gerenciador de Python da Astral)..."
     powershell -NoProfile -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
@@ -21,7 +25,6 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "[1/3] uv ja instalado."
 }
 
-Write-Host "      Se a CANETA estiver aberta, salve o texto e feche-a antes de continuar."
 Write-Host "[2/3] Baixando e instalando a CANETA $ref do GitHub (1 a 3 minutos)..."
 # Sempre pelo endereco, nunca pelo nome: no PyPI existe outro pacote chamado 'caneta'.
 # Opcional: $env:CANETA_OCR = "1" inclui o OCR para PDFs digitalizados (+~80 MB). PDFs recentes nao precisam.

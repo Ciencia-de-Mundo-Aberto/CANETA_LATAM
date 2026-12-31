@@ -126,6 +126,14 @@ def test_installers_do_not_need_git(name):
     assert "#subdirectory=packages/latam-oa-mcp" in text and (ROOT / "packages/latam-oa-mcp/pyproject.toml").is_file()
 
 
+def test_windows_installers_stop_while_caneta_is_open():
+    """Before anything is changed: replacing the files of a running CANETA breaks it."""
+    gui = (ROOT / "packaging/installer_gui.py").read_text(encoding="utf-8")
+    assert 0 < gui.index("if caneta_is_open():") < gui.index("uv = find_uv()")
+    ps1 = (ROOT / "install.ps1").read_text(encoding="utf-8")
+    assert 0 < ps1.index("Get-Process caneta") < ps1.index("Get-Command uv")
+
+
 def test_windows_installers_use_the_tested_versions():
     listed = "src/caneta/data/tested-versions.txt"
     assert listed in (ROOT / "install.ps1").read_text(encoding="utf-8")

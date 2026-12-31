@@ -48,6 +48,15 @@ def find_uv() -> str | None:
     return None
 
 
+def caneta_is_open() -> bool:
+    """Installing over a CANETA that is running fails halfway and breaks it, with the text not saved yet."""
+    if os.name != "nt":
+        return False
+    out = subprocess.run(["tasklist", "/fi", "imagename eq caneta.exe", "/fo", "csv", "/nh"], capture_output=True,
+                         text=True, errors="replace", creationflags=NO_WINDOW).stdout
+    return "caneta.exe" in (out or "").lower()
+
+
 def uv_asset() -> dict:
     """The pinned uv download for this machine: {"url", "sha256"} from uv_pin.json (written by build_release.py)."""
     pin_file = BUNDLE / "uv_pin.json"
@@ -136,7 +145,8 @@ class Installer:
                        anchor="w").pack(fill="x")
         self.progress = ttk.Progressbar(body, mode="determinate", maximum=6)
         self.progress.pack(fill="x", pady=(12, 6))
-        self.status = tk.Label(body, text="Pronto para instalar.", bg="white", font=("Segoe UI", 10, "bold"))
+        self.status = tk.Label(body, text="Pronto para instalar.", bg="white", font=("Segoe UI", 10, "bold"),
+                               justify="left", wraplength=600)
         self.status.pack(anchor="w")
         self.log = scrolledtext.ScrolledText(body, height=9, font=("Consolas", 9), state="disabled")
         self.log.pack(fill="both", expand=True, pady=6)
@@ -174,6 +184,10 @@ class Installer:
 
     def install(self) -> None:
         try:
+            if caneta_is_open():
+                self.step(0, "A CANETA está aberta. Salve o texto, feche a janela preta dela e clique em Tentar de novo.")
+                self.root.after(0, lambda: self.button.configure(state="normal", text="Tentar de novo"))
+                return
             self.step(1, "Procurando o uv…")
             uv = find_uv()
             if not uv:
