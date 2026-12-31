@@ -52,6 +52,13 @@ def acha_botao():
     xs, ys = sorted(p[0] for p in pts), sorted(p[1] for p in pts)
     return xs[len(xs) // 2], ys[len(ys) // 2]
 
+def filhos(pid):
+    """Há uv ou powershell trabalhando para o instalador? (o uv deste ensaio não conta)"""
+    out = subprocess.run(["powershell", "-NoProfile", "-c", "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId),$($_.ParentProcessId),$($_.Name)\" }"], capture_output=True, text=True).stdout
+    t = [l.strip().split(",") for l in out.splitlines() if l.count(",") == 2]; meus = {str(pid)}
+    for _ in range(6): meus |= {a for a, b, _n in t if b in meus}
+    return any(n.lower() in ("uv.exe", "powershell.exe") for a, _b, n in t if a in meus)
+
 def roda(nome):
     out = subprocess.run(["tasklist", "/fi", f"imagename eq {nome}", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
     return nome in out
@@ -73,7 +80,7 @@ def instala(exe, git, nome, espera=420, move=False):
     pyautogui.click(*b); t = time.time(); quieto = time.time()
     while time.time() - t < espera:
         time.sleep(1)
-        if roda("uv.exe") or time.time() - t < 15: quieto = time.time()
+        if filhos(p.pid) or time.time() - t < 15: quieto = time.time()
         if time.time() - quieto > 12: break
     print(f"   {round(time.time() - t - 12)} s"); foto(nome + "-2-fim")
     return portas() if not ja else None
